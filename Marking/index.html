@@ -28,7 +28,7 @@ main{flex:1;display:flex;min-height:0}
 .tot{font-size:28px;font-weight:700;color:#dc2626}
 #empty{max-width:420px;margin:12vh auto;text-align:center;color:var(--mu)}
 #cl div{border-bottom:1px solid var(--bd);padding:4px 0;cursor:pointer;font-size:12px}
-textarea.ed{position:absolute;z-index:5;width:200px;min-height:50px;font:13px system-ui;border:2px solid #dc2626;background:#fffbe6;color:#111}
+textarea.ed{position:absolute;z-index:5;width:200px;min-height:50px;font:13px system-ui;border:2px solid #dc2626;background:#fff;color:#dc2626}
 @media(max-width:760px){#side{display:none}#tools{width:96px}}
 </style></head><body>
 <header>
@@ -50,7 +50,7 @@ textarea.ed{position:absolute;z-index:5;width:200px;min-height:50px;font:13px sy
 <h3>Marking rules</h3><ul style="margin:0;padding-left:16px;font-size:12px;color:var(--mu)"><li>One tick per mark awarded.</li><li>BOD must have a tick (added for you).</li><li>No response: NR, not zero, plus SEEN (added for you).</li><li>Every part question and blank page needs SEEN (use the SEEN button on each page).</li></ul><h3>Overall comment (added to page 1)</h3>
 <textarea id="gen" rows="4" style="width:100%" placeholder="e.g. Good method; show units."></textarea>
 <h3>Comments</h3><div id="cl"></div>
-<p style="color:var(--mu);font-size:12px">Tip: Eraser removes the nearest mark. Keys: V select-free, Z undo.</p>
+<h3>Shortcuts</h3><div style="font-size:12px;color:var(--mu);line-height:1.7"><b>T</b> tick · <b>X</b> cross · <b>L</b> λ omitted · <b>G</b> irrelevant · <b>W</b> incorrect · <b>H</b> highlight · <b>M</b> mark box · <b>C</b> comment · <b>B</b> box · <b>P</b> pen · <b>E</b> eraser<br><b>1–0</b> stamps: TV, REP, NE, BOD, NBOD, NAQ, SEEN, FT, I, NR<br><b>S</b> SEEN on page under cursor · <b>R</b> / <b>Shift+R</b> rotate that page · <b>U</b> or <b>Ctrl+Z</b> undo · <b>+</b> / <b>−</b> zoom</div>
 </aside>
 </main>
 <script>
@@ -59,15 +59,16 @@ const $=id=>document.getElementById(id);
 const S={pdf:null,bytes:null,name:"script.pdf",scale:1.2,tool:"tick",ann:{},pages:[],hist:[],rot:{},val:1};
 const STAMPS=["TV","REP","NE","BOD","NBOD","NAQ","SEEN","FT","I","NR"];
 const STT={TV:"Too vague",REP:"Repeats a point already credited",NE:"Not enough",BOD:"Benefit of doubt (a tick is added automatically)",NBOD:"No benefit of doubt",NAQ:"Not answered question",SEEN:"Seen: blank page or part question with nothing written",FT:"Follow-through: error already penalised",I:"Section of answer ignored",NR:"No response (SEEN is added automatically)"};
+const KM={t:"tick",x:"cross",l:"carat",g:"zig",w:"wave",h:"hl",m:"mark",c:"comment",b:"box",p:"pen",e:"erase"};
 const SH={tick:[[[-9,0],[-3,9],[11,-11]]],cross:[[[-9,-9],[9,9]],[[9,-9],[-9,9]]],carat:[[[-7,-11],[8,11]],[[0,0],[-9,11]]],zig:[[[3,-12],[-5,-6],[5,0],[-5,6],[3,12]]],wave:[[[-18,0],[-12,-5],[-6,0],[0,-5],[6,0],[12,-5],[18,0]]]};
-const tools=[["tick","✓ Tick","Mark given (ticks = marks awarded)"],["cross","✗ Cross","Answer incorrect at this point"],["carat","λ Omitted","Carat: something has been omitted"],["zig","↯ Irrelevant","Part of the answer is not relevant"],["wave","〰 Incorrect","Part of the answer is incorrect"],["hl","▮ Highlight","Highlight a part / show structure"],["mark","① Mark","Circled mark value"],["comment","💬 Comment","Text comment"],["box","▭ Box","Rectangle"],["pen","✎ Pen","Freehand"],["erase","⌫ Eraser","Delete nearest mark"]];
+const tools=[["tick","✓ Tick","Mark given (ticks = marks awarded)"],["cross","✗ Cross","Answer incorrect at this point"],["carat","λ Omitted","Carat: something has been omitted"],["zig","↯ Irrelevant","Part of the answer is not relevant"],["wave","〰 Incorrect","Part of the answer is incorrect"],["hl","▮ Highlight","Highlight a part / show structure"],["mark","▢ Mark","Circled mark value"],["comment","💬 Comment","Text comment"],["box","▭ Box","Rectangle"],["pen","✎ Pen","Freehand"],["erase","⌫ Eraser","Delete nearest mark"]];
 const tb=$("tools");
 function mk(){tb.innerHTML="";let h=document.createElement("h4");h.textContent="Tools";tb.append(h);
-tools.forEach(([k,l,tt])=>{const b=document.createElement("button");b.textContent=l;b.title=tt||"";b.className=S.tool===k?"on":"";b.onclick=()=>{S.tool=k;mk()};tb.append(b)});
+tools.forEach(([k,l,tt])=>{const b=document.createElement("button");b.textContent=l;b.title=(tt||"")+" ["+(Object.keys(KM).find(q=>KM[q]===k)||"").toUpperCase()+"]";b.className=S.tool===k?"on":"";b.onclick=()=>{S.tool=k;mk()};tb.append(b)});
 h=document.createElement("h4");h.textContent="Mark value";tb.append(h);
 const i=document.createElement("input");i.type="number";i.step="0.5";i.value=S.val;i.oninput=()=>S.val=parseFloat(i.value)||0;tb.append(i);
 h=document.createElement("h4");h.textContent="Examiner stamps";tb.append(h);
-const g=document.createElement("div");g.className="sg";STAMPS.forEach(s=>{const b=document.createElement("button");b.textContent=s;b.title=STT[s];b.className=S.tool==="st:"+s?"on":"";b.onclick=()=>{S.tool="st:"+s;mk()};g.append(b)});tb.append(g)}
+const g=document.createElement("div");g.className="sg";STAMPS.forEach(s=>{const b=document.createElement("button");b.textContent=s;b.title=STT[s]+" ["+(STAMPS.indexOf(s)+1)%10+"]";b.className=S.tool==="st:"+s?"on":"";b.onclick=()=>{S.tool="st:"+s;mk()};g.append(b)});tb.append(g)}
 mk();
 $("open").onclick=()=>$("file").click();
 $("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;S.name=f.name;S.bytes=new Uint8Array(await f.arrayBuffer());
@@ -93,38 +94,48 @@ const RED="#dc2626";
 function draw(n){const P=S.pages[n];if(!P||!P.o)return;const g=P.o.getContext("2d"),{W,H}=P;g.clearRect(0,0,W,H);
 (S.ann[n]||[]).forEach(a=>{g.save();g.strokeStyle=RED;g.fillStyle=RED;g.lineWidth=2.5;g.lineCap=g.lineJoin="round";const x=a.x*W,y=a.y*H;
 if(SH[a.t]){SH[a.t].forEach(pl=>{g.beginPath();pl.forEach((q,i)=>i?g.lineTo(x+q[0],y+q[1]):g.moveTo(x+q[0],y+q[1]));g.stroke()})}
-else if(a.t==="mark"){g.lineWidth=2;g.beginPath();g.arc(x,y,13,0,7);g.stroke();g.font="bold 15px system-ui";g.textAlign="center";g.textBaseline="middle";g.fillText(a.v,x,y+1)}
+else if(a.t==="mark"){g.font="bold 15px system-ui";g.textAlign="center";g.textBaseline="middle";const w=Math.max(g.measureText(String(a.v)).width+14,30);g.lineWidth=1.8;g.strokeRect(x-w/2,y-13,w,26);g.fillText(a.v,x,y+1)}
 else if(a.t==="st"){g.font="bold 15px system-ui";g.textAlign="center";g.textBaseline="middle";const w=Math.max(g.measureText(a.v).width+14,30);g.lineWidth=1.6;g.strokeRect(x-w/2,y-13,w,26);g.fillText(a.v,x,y+1)}
 else if(a.t==="hl"){g.fillStyle="rgba(250,204,21,.4)";g.fillRect(x,y,a.w*W,a.h*H)}
 else if(a.t==="box"){g.lineWidth=2;g.strokeRect(x,y,a.w*W,a.h*H)}
 else if(a.t==="pen"){g.beginPath();a.p.forEach((q,i)=>i?g.lineTo(q[0]*W,q[1]*H):g.moveTo(q[0]*W,q[1]*H));g.stroke()}
 else if(a.t==="comment"){g.font="13px system-ui";const ls=wrap(a.v,a.w*W-12,s=>g.measureText(s).width);const h=ls.length*16+10;
-g.fillStyle="#fffbe6";g.strokeStyle=RED;g.lineWidth=1.5;g.fillRect(x,y,a.w*W,h);g.strokeRect(x,y,a.w*W,h);g.fillStyle="#b91c1c";g.textBaseline="top";ls.forEach((l,i)=>g.fillText(l,x+6,y+5+i*16))}
-g.restore()})}
+g.fillStyle="#ffffff";g.strokeStyle=RED;g.lineWidth=1.5;g.fillRect(x,y,a.w*W,h);g.strokeRect(x,y,a.w*W,h);g.fillStyle=RED;g.textBaseline="top";ls.forEach((l,i)=>g.fillText(l,x+6,y+5+i*16))}
+g.restore()});
+const tk=(S.ann[n]||[]).filter(a=>a.t==="tick").length;
+if(tk){g.save();g.font="bold 15px system-ui";g.textAlign="center";g.textBaseline="middle";const s=String(tk),w=Math.max(g.measureText(s).width+14,30);
+g.fillStyle="#fff";g.fillRect(W-12-w,H-38,w,26);g.strokeStyle=RED;g.fillStyle=RED;g.lineWidth=1.8;g.strokeRect(W-12-w,H-38,w,26);g.fillText(s,W-12-w/2,H-24);g.restore()}}
 function hit(n,px,py){let best=null,bd=40/S.pages[n].W;const{W,H}=S.pages[n];
 (S.ann[n]||[]).forEach(a=>{let d;if(a.w!==undefined){const inx=px>=a.x&&px<=a.x+a.w,iny=py>=a.y&&py<=a.y+(a.h||.06);d=inx&&iny?0:9}
 else if(a.p){d=Math.min(...a.p.map(q=>Math.hypot(q[0]-px,q[1]-py)))}else d=Math.hypot(a.x-px,a.y-py);if(d<bd){bd=d;best=a}});return best}
 function wire(n){const o=S.pages[n].o;let st=null,cur=null;
 const pt=e=>{const r=o.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
-o.onpointerdown=e=>{const[x,y]=pt(e),t=S.tool;
+o.onpointerenter=()=>{S.cur=n};o.onpointerdown=e=>{e.preventDefault();const[x,y]=pt(e),t=S.tool;
 if(SH[t]){push(n,{t,x,y})}
 else if(t==="mark"){push(n,{t:"mark",x,y,v:String(S.val)})}
 else if(t.startsWith("st:")){const v=t.slice(3),W=S.pages[n].W;push(n,{t:"st",x,y,v});if(v==="BOD")push(n,{t:"tick",x:x+56/W,y});if(v==="NR")push(n,{t:"st",x:x+80/W,y,v:"SEEN"})}
 else if(t==="erase"){const a=hit(n,x,y);if(a){S.ann[n]=A(n).filter(q=>q!==a);S.hist.push({n,del:a});draw(n);summ()}}
-else if(t==="comment"){editor(n,x,y,e)}
+else if(t==="comment"){editor(n,x,y)}
 else{st=[x,y];cur=t==="pen"?{t:"pen",x,y,p:[[x,y]]}:{t,x,y,w:0,h:0};A(n).push(cur);o.setPointerCapture(e.pointerId)}};
 o.onpointermove=e=>{if(!cur)return;const[x,y]=pt(e);if(cur.t==="pen")cur.p.push([x,y]);else{cur.x=Math.min(st[0],x);cur.y=Math.min(st[1],y);cur.w=Math.abs(x-st[0]);cur.h=Math.abs(y-st[1])}draw(n)};
 o.onpointerup=()=>{if(cur){S.hist.push({n,add:cur});cur=null;summ()}}}
 function push(n,a){A(n).push(a);S.hist.push({n,add:a});draw(n);summ()}
-function editor(n,x,y,e){const P=S.pages[n],ta=document.createElement("textarea");ta.className="ed";ta.placeholder="Comment, Ctrl+Enter to save";
-ta.style.left=x*P.W+"px";ta.style.top=y*P.H+"px";P.w.append(ta);ta.focus();let done=false;
+function editor(n,x,y){const P=S.pages[n],ta=document.createElement("textarea");ta.className="ed";ta.placeholder="Type comment, Enter to save";
+ta.style.left=Math.min(x*P.W,P.W-210)+"px";ta.style.top=y*P.H+"px";P.w.append(ta);let done=false,ready=false;
 const fin=()=>{if(done)return;done=true;const v=ta.value.trim();ta.remove();if(v)push(n,{t:"comment",x,y,w:.28,v})};
-ta.onblur=fin;ta.onkeydown=k=>{if(k.key==="Enter"&&(k.ctrlKey||k.metaKey)){fin()}if(k.key==="Escape"){ta.value="";fin()}}}
+setTimeout(()=>{ta.focus();ready=true},60);
+ta.onblur=()=>{if(ready)fin()};ta.onkeydown=k=>{if(k.key==="Enter"&&!k.shiftKey){k.preventDefault();fin()}if(k.key==="Escape"){ta.value="";fin()}}}
 function undo(){const h=S.hist.pop();if(!h)return;if(h.add)S.ann[h.n]=A(h.n).filter(q=>q!==h.add);else A(h.n).push(h.del);draw(h.n);summ()}
-$("undo").onclick=undo;document.onkeydown=e=>{if(e.target.tagName==="TEXTAREA"||e.target.tagName==="INPUT")return;if(e.key==="z")undo()};
+$("undo").onclick=undo;document.onkeydown=e=>{const tg=e.target.tagName;if(tg==="TEXTAREA"||tg==="INPUT"||tg==="SELECT")return;
+const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==="z"){e.preventDefault();undo();return}
+if(e.ctrlKey||e.metaKey||e.altKey)return;
+if(k==="u")undo();else if(KM[k]){S.tool=KM[k];mk()}else if(/^[0-9]$/.test(k)){S.tool="st:"+STAMPS[(+k+9)%10];mk()}
+else if(k==="r"&&S.cur)rot(S.cur,e.shiftKey?-90:90);else if(k==="s"&&S.cur)push(S.cur,{t:"st",x:.5,y:.05,v:"SEEN"});
+else if(k==="+"||k==="=")$("zi").click();else if(k==="-")$("zo").click()};
 function cnt(){let k=0,m=0;Object.values(S.ann).forEach(l=>l.forEach(a=>{if(a.t==="tick")k++;if(a.t==="mark")m+=parseFloat(a.v)||0}));return[k,m]}
 function total(){if($("ov").checked)return parseFloat($("ovv").value)||0;const[k,m]=cnt();return m+($("ct").checked?k:0)}
-function summ(){$("tot").textContent=total();{const[k,m]=cnt();$("tk").textContent=k;$("cm").textContent=m}$("of").textContent=$("maxm").value?"/ "+$("maxm").value:"";
+function pct(){const m=parseFloat($("maxm").value);return m>0?Math.round(total()/m*1000)/10:0}
+function summ(){$("tot").textContent=total();{const[k,m]=cnt();$("tk").textContent=k;$("cm").textContent=m}$("of").textContent=$("maxm").value?"/ "+$("maxm").value+" ("+pct()+"%)":"";
 const c=$("cl");c.innerHTML="";Object.keys(S.ann).forEach(n=>S.ann[n].filter(a=>a.t==="comment").forEach(a=>{const d=document.createElement("div");d.textContent="p"+n+": "+a.v;d.onclick=()=>S.pages[n].w.scrollIntoView({behavior:"smooth"});c.append(d)}))}
 ["ct","ov","ovv","maxm"].forEach(i=>$(i).oninput=summ);
 async function saveFile(fn,out){let d=null;
@@ -144,14 +155,16 @@ const T=(s,x,y,size,font,color)=>{const p=M(x,y);pg.drawText(s,{x:p.x,y:p.y,size
 const Rc=(x,y,w,h,o)=>{const p=M(x,y+h);pg.drawRectangle({x:p.x,y:p.y,width:w,height:h,rotate:rot,...o})};
 (S.ann[n]||[]).forEach(a=>{const x=a.x*dw,y=a.y*dh;
 if(SH[a.t]){SH[a.t].forEach(pl=>{for(let j=1;j<pl.length;j++)L(x+pl[j-1][0]*u,y+pl[j-1][1]*u,x+pl[j][0]*u,y+pl[j][1]*u)})}
-else if(a.t==="mark"){const s=clean(a.v),w=F.widthOfTextAtSize(s,15*u);pg.drawCircle({...M(x,y),size:13*u,borderColor:red,borderWidth:1.6});T(s,x-w/2,y+5*u,15*u,F,red)}
+else if(a.t==="mark"){const s=clean(String(a.v)),tw=F.widthOfTextAtSize(s,15*u),w=Math.max(tw+14*u,30*u);Rc(x-w/2,y-13*u,w,26*u,{borderColor:red,borderWidth:1.6});T(s,x-tw/2,y+5*u,15*u,F,red)}
 else if(a.t==="st"){const s=clean(a.v),tw=F.widthOfTextAtSize(s,14*u),w=Math.max(tw+14*u,30*u);Rc(x-w/2,y-13*u,w,26*u,{borderColor:red,borderWidth:1.4});T(s,x-tw/2,y+5*u,14*u,F,red)}
 else if(a.t==="hl"){Rc(x,y,a.w*dw,a.h*dh,{color:rgb(.98,.8,.08),opacity:.4})}
 else if(a.t==="box"){Rc(x,y,a.w*dw,a.h*dh,{borderColor:red,borderWidth:1.6})}
 else if(a.t==="pen"){for(let j=1;j<a.p.length;j++)L(a.p[j-1][0]*dw,a.p[j-1][1]*dh,a.p[j][0]*dw,a.p[j][1]*dh,1.8)}
 else if(a.t==="comment"){const fs=13*u,ls=wrap(clean(a.v),a.w*dw-10*u,q=>R.widthOfTextAtSize(q,fs)),h=ls.length*16*u+10*u;
-Rc(x,y,a.w*dw,h,{color:rgb(1,.98,.9),borderColor:red,borderWidth:1});ls.forEach((l,j)=>T(l,x+6*u,y+(17+j*16)*u,fs,R,dk))}});
-if(n===1){const tt=total(),m=$("maxm").value,s="Total: "+tt+(m?" / "+m:"");
+Rc(x,y,a.w*dw,h,{color:rgb(1,1,1),borderColor:red,borderWidth:1});ls.forEach((l,j)=>T(l,x+6*u,y+(17+j*16)*u,fs,R,red))}});
+const tk=(S.ann[n]||[]).filter(a=>a.t==="tick").length;
+if(tk){const s=String(tk),tw=F.widthOfTextAtSize(s,15*u),w=Math.max(tw+14*u,30*u);Rc(dw-12*u-w,dh-38*u,w,26*u,{color:rgb(1,1,1),borderColor:red,borderWidth:1.6});T(s,dw-12*u-w/2-tw/2,dh-20*u,15*u,F,red)}
+if(n===1){const tt=total(),m=$("maxm").value,s="Total: "+tt+(m?" / "+m+" ("+pct()+"%)":"");
 const gl=$("gen").value.trim()?wrap(clean($("gen").value),dw-60,q=>R.widthOfTextAtSize(q,11)):[];const bh=26+gl.length*14;
 Rc(20,20,dw-40,bh,{color:rgb(1,1,1),borderColor:red,borderWidth:1.2,opacity:.92});
 T(clean(s+"   ("+$("lvl").value+($("stu").value?" - "+$("stu").value:"")+")"),28,38,14,F,red);
