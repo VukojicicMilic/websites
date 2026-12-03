@@ -46,6 +46,11 @@ aside h2{margin:0;padding:10px 12px;font-size:13px;color:var(--muted);text-trans
 #pbar i{display:block;height:100%;background:#6c8cff;width:0}
 #pcount{position:fixed;right:14px;bottom:12px;color:#888;font:12px system-ui;opacity:0;transition:opacity .3s}
 #pres.show #pcount{opacity:1}
+.ovl{position:absolute;inset:0;cursor:crosshair}
+#scroll{position:relative}
+.pgw{position:relative;margin:0 auto 12px;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.25);line-height:0}
+.pgw canvas{display:block}
+[data-enh]::after{content:"✨ enhanced";position:absolute;top:6px;right:8px;font:11px/1.2 system-ui,sans-serif;background:rgba(0,0,0,.6);color:#fff;padding:3px 7px;border-radius:6px;pointer-events:none}
 @media (max-width:760px){main{flex-direction:column}aside{width:auto;height:30%;border-left:0;border-top:1px solid var(--line)}}
 </style>
 </head>
@@ -65,6 +70,12 @@ aside h2{margin:0;padding:10px 12px;font-size:13px;color:var(--muted);text-trans
     <option value="3">Into 3 bands</option>
     <option value="4">Into 4 bands</option>
   </select>
+  <select id="qsel" disabled title="Sharpen low-resolution scans and photos">
+    <option value="auto">Quality: auto-enhance</option>
+    <option value="on">Quality: always enhance</option>
+    <option value="off">Quality: off</option>
+  </select>
+  <button id="mode" disabled title="Switch between continuous scrolling and one page at a time">Single page view</button>
   <span class="sep"></span>
   <button id="clear" disabled>Clear slides</button>
   <button id="dl" disabled title="Export the slides as a 16:9 PDF">⬇ Download PDF</button>
@@ -72,7 +83,8 @@ aside h2{margin:0;padding:10px 12px;font-size:13px;color:var(--muted);text-trans
 </header>
 <main>
   <div id="stage">
-    <div id="wrap" hidden><canvas id="cv"></canvas><div id="overlay"></div></div>
+    <div id="wrap" hidden><canvas id="cv"></canvas><div id="overlay" class="ovl"></div></div>
+    <div id="scroll" hidden></div>
     <div id="empty">
       <h1>Turn any PDF into a presentation</h1>
       <div>Open your book, drag a box over the part of a page you want, and add it as a slide.<br>Present the slides full screen — only the parts you picked.</div>
@@ -94,13 +106,13 @@ aside h2{margin:0;padding:10px 12px;font-size:13px;color:var(--muted);text-trans
 (function(){
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 var $=function(id){return document.getElementById(id)};
-var S={pdf:null,n:0,page:1,slides:[],pending:null,doc:"",docs:{},tok:0,cur:-1};
+var S={pdf:null,n:0,page:1,slides:[],pending:null,doc:"",docs:{},tok:0,cur:-1,mode:"scroll",q:"auto"};
 var cv=$("cv"),ov=$("overlay"),wrap=$("wrap");
 
 function save(){try{localStorage.setItem("pdfslides:deck",JSON.stringify(S.slides))}catch(e){}}
 function load(){try{var v=localStorage.getItem("pdfslides:deck");return v?JSON.parse(v):[]}catch(e){return[]}}
 
-function enable(on){["prev","next","pg","add","split","clear","dl","present"].forEach(function(i){$(i).disabled=!on})}
+function enable(on){["prev","next","pg","add","split","clear","dl","present","mode","qsel"].forEach(function(i){$(i).disabled=!on})}
 
 async function openFile(f){
   if(!f)return;
@@ -126,28 +138,136 @@ function selectDoc(key,page){
   renderPage();renderList();
 }
 
+var qc={},obs=null,scGen=0;
+
+// detects low-resolution images (< ~170 dpi) by tracking each image's size on the page
+async function isLow(d,pg,n){
+  if(S.q==="off")return false;
+  if(S.q==="on")return true;
+  var k=d+"#"+n;if(k in qc)return qc[k];
+  var low=false;
+  try{
+    var ol=await pg.getOperatorList(),O=pdfjsLib.OPS,U=pdfjsLib.Util,m=[1,0,0,1,0,0],st=[];
+    for(var i=0;i<ol.fnArray.length;i++){
+      var f=ol.fnArray[i],a=ol.argsArray[i];
+      if(f===O.save)st.push(m);
+      else if(f===O.restore){if(st.length)m=st.pop()}
+      else if(f===O.transform)m=U.transform(m,a);
+      else if(f===O.paintFormXObjectBegin){st.push(m);if(a&&a[0])m=U.transform(m,a[0])}
+      else if(f===O.paintFormXObjectEnd){if(st.length)m=st.pop()}
+      else if(f===O.paintImageXObject||f===O.paintInlineImageXObject){
+        var iw=f===O.paintImageXObject?a[1]:(a[0]&&a[0].width);
+        var dw=Math.hypot(m[0],m[1]);
+        if(iw>=24&&dw>40&&iw/(dw/72)<170){low=true;break}
+      }
+    }
+  }catch(e){}
+  qc[k]=low;return low;
+}
+
+// sharpen + slight contrast boost on a canvas
+function sharpen(c){
+  var w=c.width,h=c.height,g=c.getContext("2d"),id=g.getImageData(0,0,w,h),s=id.data,o=new Uint8ClampedArray(s);
+  var a=0.55,k=1+4*a,cs=1.06,w4=w*4;
+  for(var y=1;y<h-1;y++){
+    for(var x=1;x<w-1;x++){
+      var i=(y*w+x)*4;
+      for(var ch=0;ch<3;ch++){
+        var j=i+ch,v=s[j]*k-a*(s[j-4]+s[j+4]+s[j-w4]+s[j+w4]);
+        o[j]=(v-128)*cs+128;
+      }
+    }
+  }
+  id.data.set(o);g.putImageData(id,0,0);
+}
+
+async function renderInto(el,gen){
+  var t=el._t=(el._t||0)+1,n=el._n,doc=S.doc,sc=$("scroll");
+  try{
+    var pg=await S.docs[doc].pdf.getPage(n);
+    if(gen!==scGen||t!==el._t)return;
+    var v1=pg.getViewport({scale:1}),w=sc._w,scale=w/v1.width,dpr=window.devicePixelRatio||1,h=v1.height*scale;
+    if(Math.abs(h-el.offsetHeight)>1)el.style.height=h+"px";
+    var low=await isLow(doc,pg,n);
+    if(gen!==scGen||t!==el._t)return;
+    var m=low?Math.max(1,Math.min(1.6,Math.sqrt(1.4e7/(w*dpr*h*dpr)))):1;
+    var vp=pg.getViewport({scale:scale*dpr*m}),tmp=document.createElement("canvas");
+    tmp.width=Math.round(vp.width);tmp.height=Math.round(vp.height);
+    await pg.render({canvasContext:tmp.getContext("2d"),viewport:vp}).promise;
+    if(gen!==scGen||t!==el._t)return;
+    if(low)sharpen(tmp);
+    var c=el.firstChild;
+    c.width=tmp.width;c.height=tmp.height;c.style.width=w+"px";c.style.height=h+"px";
+    c.getContext("2d").drawImage(tmp,0,0);
+    if(low)el.setAttribute("data-enh","1");else el.removeAttribute("data-enh");
+    drawOne(el.lastChild);
+  }catch(e){if(gen===scGen)el._r=false}
+}
+
+async function scrollMode(){
+  var st=$("stage"),sc=$("scroll");
+  wrap.hidden=true;sc.hidden=false;
+  var w=Math.min(st.clientWidth-32,1100),built=false;
+  if(sc._doc!==S.doc||sc._w!==w){
+    var gen=++scGen;built=true;sc._doc=S.doc;sc._w=w;
+    if(obs)obs.disconnect();
+    sc.innerHTML="";sc.style.width=w+"px";
+    var p1=await S.pdf.getPage(1);
+    if(gen!==scGen)return;
+    var v1=p1.getViewport({scale:1}),ph=v1.height*w/v1.width,frag=document.createDocumentFragment();
+    for(var n=1;n<=S.n;n++){
+      var d=document.createElement("div");d.className="pgw";d._n=n;d.style.width=w+"px";d.style.height=ph+"px";
+      var c=document.createElement("canvas"),o=document.createElement("div");
+      o.className="ovl";o._p=n;attach(o);
+      d.appendChild(c);d.appendChild(o);frag.appendChild(d);
+    }
+    sc.appendChild(frag);
+    obs=new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        var el=e.target;
+        if(e.isIntersecting){if(!el._r){el._r=true;renderInto(el,gen)}}
+        else if(el._r){el._r=false;el._t=(el._t||0)+1;el.firstChild.width=1;el.firstChild.height=1;el.removeAttribute("data-enh")}
+      });
+    },{root:st,rootMargin:"1500px 0px"});
+  }
+  var tgt=sc.children[S.page-1];
+  if(tgt)st.scrollTop=tgt.getBoundingClientRect().top-st.getBoundingClientRect().top+st.scrollTop-12;
+  $("pg").value=S.page;
+  if(built)Array.prototype.forEach.call(sc.children,function(d){obs.observe(d)});
+}
+
 async function renderPage(){
+  if(S.mode==="scroll"){scrollMode();return}
+  $("scroll").hidden=true;wrap.hidden=false;
   var t=++S.tok;
   $("pg").value=S.page;
-  var pg=await S.pdf.getPage(S.page);
+  ov._p=S.page;var pg=await S.pdf.getPage(S.page);
   if(t!==S.tok)return;
   var v1=pg.getViewport({scale:1});
   var stage=$("stage");
   var w=Math.min(stage.clientWidth-32,1100);
   var scale=w/v1.width,dpr=window.devicePixelRatio||1;
-  var vp=pg.getViewport({scale:scale*dpr});
+  var low=await isLow(S.doc,pg,S.page);if(t!==S.tok)return;
+  var m=low?Math.max(1,Math.min(1.6,Math.sqrt(1.4e7/(v1.width*scale*dpr*v1.height*scale*dpr)))):1;
+  var vp=pg.getViewport({scale:scale*dpr*m});
   cv.width=vp.width;cv.height=vp.height;
   cv.style.width=(v1.width*scale)+"px";cv.style.height=(v1.height*scale)+"px";
   await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
+  if(t!==S.tok)return;
+  if(low)sharpen(cv);
+  wrap.toggleAttribute("data-enh",low);
   drawBoxes();
 }
 
 function drawBoxes(){
-  ov.innerHTML="";
-  S.slides.forEach(function(s,i){if(s.d===S.doc&&s.p===S.page)box(s,String(i+1),false)});
-  if(S.pending)box(S.pending,"",true);
+  document.querySelectorAll(".ovl").forEach(drawOne);
 }
-function box(r,label,pend){
+function drawOne(ov){
+  ov.innerHTML="";
+  S.slides.forEach(function(s,i){if(s.d===S.doc&&s.p===ov._p)box(ov,s,String(i+1),false)});
+  if(S.pending&&S.pending.p===ov._p)box(ov,S.pending,"",true);
+}
+function box(ov,r,label,pend){
   var d=document.createElement("div");d.className="box"+(pend?" pending":"");
   d.style.left=r.x*100+"%";d.style.top=r.y*100+"%";d.style.width=r.w*100+"%";d.style.height=r.h*100+"%";
   if(label){var s=document.createElement("span");s.textContent=label;d.appendChild(s)}
@@ -181,7 +301,8 @@ function renderList(){
 }
 
 // selection
-var drag=null;
+var drag=null,ov0=ov;
+function attach(ov){
 ov.addEventListener("pointerdown",function(e){
   var r=ov.getBoundingClientRect();
   drag={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};
@@ -191,17 +312,19 @@ ov.addEventListener("pointermove",function(e){
   if(!drag)return;
   var r=ov.getBoundingClientRect();
   var x=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y=Math.min(1,Math.max(0,(e.clientY-r.top)/r.height));
-  S.pending={x:Math.min(drag.x,x),y:Math.min(drag.y,y),w:Math.abs(x-drag.x),h:Math.abs(y-drag.y)};
+  S.pending={p:ov._p,x:Math.min(drag.x,x),y:Math.min(drag.y,y),w:Math.abs(x-drag.x),h:Math.abs(y-drag.y)};
   drawBoxes();
 });
 ov.addEventListener("pointerup",function(){
   if(S.pending&&(S.pending.w<0.02||S.pending.h<0.02))S.pending=null;
   drag=null;drawBoxes();
 });
+}
+attach(ov0);
 
 function addSlide(){
   var r=S.pending||{x:0,y:0,w:1,h:1};
-  S.slides.push({d:S.doc,dn:S.docs[S.doc].name,p:S.page,x:r.x,y:r.y,w:r.w,h:r.h});
+  S.slides.push({d:S.doc,dn:S.docs[S.doc].name,p:r.p||S.page,x:r.x,y:r.y,w:r.w,h:r.h});
   S.pending=null;S.cur=S.slides.length-1;save();renderList();drawBoxes();
 }
 function go(d){var p=Math.min(S.n,Math.max(1,S.page+d));if(p!==S.page){S.page=p;S.pending=null;renderPage()}}
@@ -218,6 +341,28 @@ $("split").onchange=function(){
 };
 $("clear").onclick=function(){if(S.slides.length&&confirm("Remove all slides?")){S.slides=[];S.cur=-1;save();renderList();drawBoxes()}};
 $("present").onclick=function(){startPresent()};
+$("mode").onclick=function(){
+  S.mode=S.mode==="scroll"?"page":"scroll";
+  this.textContent=S.mode==="scroll"?"Single page view":"Scroll view";
+  if(S.pdf){S.pending=null;renderPage()}
+};
+$("qsel").onchange=function(){
+  S.q=this.value;
+  if(S.pdf){$("scroll")._doc=null;renderPage()}
+};
+var raf=0;
+$("stage").addEventListener("scroll",function(){
+  if(S.mode!=="scroll"||raf)return;
+  raf=requestAnimationFrame(function(){
+    raf=0;
+    var st=$("stage"),sc=$("scroll");
+    if(sc.hidden||!sc.children.length)return;
+    var y=(st.getBoundingClientRect().top+st.clientHeight*0.35)-sc.getBoundingClientRect().top;
+    var lo=0,hi=sc.children.length-1;
+    while(lo<hi){var mid=(lo+hi+1)>>1;if(sc.children[mid].offsetTop<=y)lo=mid;else hi=mid-1}
+    if(S.page!==lo+1){S.page=lo+1;$("pg").value=S.page}
+  });
+});
 
 // export slides as PDF (one 16:9 page per slide)
 var DL=null;
@@ -267,14 +412,17 @@ async function drawSlide(i,canvas,W,H,q){
     return;
   }
   var pg=await D.pdf.getPage(s.p);
+  var low=await isLow(s.d,pg,s.p);
   var v1=pg.getViewport({scale:1});
   var cw=s.w*v1.width,ch=s.h*v1.height,dpr=q||window.devicePixelRatio||1;
   var fit=Math.min(W/cw,H/ch);
-  var sc=Math.min(fit*dpr,8);
+  var sc=Math.min(fit*dpr*(low?1.6:1),low?10:8);
+  if(low){var px=cw*ch*sc*sc;if(px>1.2e7)sc*=Math.sqrt(1.2e7/px)}
   canvas.width=Math.max(1,Math.round(cw*sc));canvas.height=Math.max(1,Math.round(ch*sc));
   canvas.style.width=(cw*fit)+"px";canvas.style.height=(ch*fit)+"px";
   var vp=pg.getViewport({scale:sc,offsetX:-s.x*v1.width*sc,offsetY:-s.y*v1.height*sc});
   await pg.render({canvasContext:canvas.getContext("2d"),viewport:vp}).promise;
+  if(low)sharpen(canvas);
 }
 async function showSlide(i){
   if(!S.slides.length)return;
@@ -298,7 +446,7 @@ function stopPresent(){
 }
 pres.addEventListener("click",function(e){showSlide(P.i+(e.clientX<window.innerWidth/3?-1:1))});
 document.addEventListener("fullscreenchange",function(){if(!document.fullscreenElement&&P.on)stopPresent()});
-window.addEventListener("resize",function(){if(P.on)showSlide(P.i);else if(S.pdf)renderPage()});
+window.addEventListener("resize",function(){if(P.on)showSlide(P.i);else if(S.pdf){clearTimeout(window._rz);window._rz=setTimeout(renderPage,200)}});
 
 document.addEventListener("keydown",function(e){
   if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT")return;
