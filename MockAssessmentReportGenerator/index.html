@@ -1,0 +1,1331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mock/Assessment Report Generator</title>
+  <!-- SheetJS for reading matrix.xlsx -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- jsPDF & jsPDF-AutoTable for crisp vector PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <!-- JSZip as a fallback if the browser doesn't support File System Access API -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <style>
+    :root {
+      --bis-navy: #142864;
+      --bis-navy-light: #1e3a8a;
+      --bis-gold: #f5c400;
+      --bg-page: #f3f5f9;
+      --card-bg: #ffffff;
+      --border-color: #d8dee9;
+      --text-main: #1f2937;
+      --text-muted: #5a6577;
+      --success: #0f766e;
+      --warning: #b45309;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding: 28px 20px;
+    }
+
+    .app-container {
+      max-width: 1240px;
+      margin: 0 auto;
+    }
+
+    .header-banner {
+      background: linear-gradient(135deg, var(--bis-navy) 0%, #0d1b45 100%);
+      color: #ffffff;
+      padding: 24px 30px;
+      border-radius: 12px;
+      border-bottom: 5px solid var(--bis-gold);
+      box-shadow: 0 6px 20px rgba(20, 40, 100, 0.15);
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .header-banner h1 {
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .header-banner p {
+      font-size: 0.92rem;
+      color: #d1d9ec;
+      margin-top: 4px;
+    }
+
+    .badge {
+      background-color: rgba(245, 196, 0, 0.18);
+      color: var(--bis-gold);
+      border: 1px solid rgba(245, 196, 0, 0.5);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .grid-layout {
+      display: grid;
+      grid-template-columns: 420px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .grid-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+
+    .card h2 {
+      font-size: 1.06rem;
+      color: var(--bis-navy);
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #eef1f6;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background-color: var(--bis-navy);
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: 600;
+      font-size: 0.88rem;
+      margin-bottom: 5px;
+      color: var(--text-main);
+    }
+
+    .form-group .hint {
+      display: block;
+      font-size: 0.77rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    input[type="text"],
+    input[type="file"],
+    textarea,
+    select {
+      width: 100%;
+      padding: 8px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-family: inherit;
+      background-color: #f8fafc;
+      transition: border-color 0.2s;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 76px;
+      line-height: 1.4;
+    }
+
+    input[type="text"]:focus,
+    input[type="file"]:focus,
+    textarea:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--bis-navy);
+      background-color: #fff;
+    }
+
+    .footer-editor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .footer-editor-grid.single-col {
+      grid-template-columns: 1fr;
+    }
+
+    .logo-preview-box {
+      margin-top: 8px;
+      padding: 10px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      background: #fafafa;
+      text-align: center;
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .logo-preview-box img {
+      max-height: 50px;
+      max-width: 100%;
+      object-fit: contain;
+    }
+
+    .logo-preview-box span {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-top: 8px;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--bis-navy);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 11px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.94rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-secondary {
+      background-color: #eef2ff;
+      color: var(--bis-navy);
+      border: 1px solid #c7d2fe;
+    }
+
+    .btn-secondary:hover {
+      background-color: #e0e7ff;
+    }
+
+    .btn-primary {
+      background-color: var(--bis-navy);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(20, 40, 100, 0.2);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--bis-navy-light);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:disabled {
+      background-color: #94a3b8;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .folder-status {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.81rem;
+      background-color: #f1f5f9;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+
+    .folder-status.selected {
+      background-color: #ecfdf5;
+      color: var(--success);
+      border: 1px solid #a7f3d0;
+      font-weight: 600;
+    }
+
+    .progress-wrapper {
+      margin-top: 14px;
+      display: none;
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 10px;
+      background-color: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--bis-navy), #2563eb);
+      transition: width 0.2s ease;
+    }
+
+    .progress-text {
+      font-size: 0.81rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+      text-align: center;
+    }
+
+    /* Right Panel: Preview & Student List */
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .stats-pills {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: #f1f5f9;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--bis-navy);
+    }
+
+    .pill.empty-pill {
+      background: #fef3c7;
+      color: var(--warning);
+    }
+
+    .toolbar select {
+      min-width: 240px;
+      background: #fff;
+    }
+
+    /* Live A4 Paper Preview */
+    .preview-stage {
+      background: #cbd5e1;
+      padding: 24px;
+      border-radius: 10px;
+      display: flex;
+      justify-content: center;
+      overflow-x: auto;
+    }
+
+    .a4-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+      padding: 18mm 20mm 16mm 20mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .sheet-header img {
+      max-height: 62px;
+      max-width: 100%;
+      object-fit: contain;
+      margin-bottom: 14px;
+    }
+
+    .sheet-header .placeholder-logo {
+      height: 54px;
+      border: 1px dashed #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+      font-size: 0.85rem;
+      margin-bottom: 14px;
+    }
+
+    .title-block {
+      border-top: 2.5px solid var(--bis-navy);
+      border-bottom: 1.5px solid var(--bis-gold);
+      padding: 10px 0;
+      margin-bottom: 18px;
+    }
+
+    .title-block h3 {
+      color: var(--bis-navy);
+      font-size: 1.45rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .title-block .subtitle {
+      color: #3b5998;
+      font-size: 1.02rem;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .student-box {
+      background-color: #f8fafc;
+      border-left: 4px solid var(--bis-navy);
+      padding: 10px 14px;
+      margin-bottom: 22px;
+    }
+
+    .student-box .label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #64748b;
+      font-weight: 700;
+    }
+
+    .student-box .name {
+      font-size: 1.18rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 2px;
+    }
+
+    .grades-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+    }
+
+    .grades-table th {
+      background-color: var(--bis-navy);
+      color: #ffffff;
+      text-align: left;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+    }
+
+    .grades-table th:nth-child(2),
+    .grades-table td:nth-child(2) {
+      text-align: center;
+      width: 22%;
+    }
+
+    .grades-table th:nth-child(3),
+    .grades-table td:nth-child(3) {
+      text-align: right;
+      width: 24%;
+    }
+
+    .grades-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 0.94rem;
+      color: #1e293b;
+    }
+
+    .grades-table tr:nth-child(even) td {
+      background-color: #f8fafc;
+    }
+
+    .empty-row td {
+      color: #94a3b8;
+      font-style: italic;
+      text-align: center !important;
+      padding: 18px;
+    }
+
+    .sheet-footer {
+      border-top: 1.5px solid var(--bis-navy);
+      padding-top: 12px;
+      margin-top: auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      font-size: 0.8rem;
+      color: #334155;
+      line-height: 1.45;
+      white-space: pre-line;
+    }
+
+    .sheet-footer.centered-mode {
+      justify-content: center;
+      text-align: center;
+    }
+
+    .sheet-footer .footer-col {
+      flex: 1;
+    }
+
+    .sheet-footer .footer-left {
+      text-align: left;
+    }
+
+    .sheet-footer .footer-right {
+      text-align: right;
+    }
+
+    .sheet-footer .footer-center {
+      text-align: center;
+    }
+
+    .alert-box {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      display: none;
+    }
+
+    .alert-box.success {
+      background-color: #ecfdf5;
+      border: 1px solid #6ee7b7;
+      color: #065f46;
+      display: block;
+    }
+
+    .alert-box.error {
+      background-color: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-container">
+  <div class="header-banner">
+    <div>
+      <h1>Mock/Assessment Report Generator</h1>
+      <p>Upload <strong>matrix.xlsx</strong> and the school logo to generate individual student PDF reports directly to your chosen folder.</p>
+    </div>
+    <span class="badge">100% Client-Side • Offline Capable</span>
+  </div>
+
+  <div class="grid-layout">
+    <!-- Left Controls Panel -->
+    <div class="card">
+      <h2><span class="step-num">1</span> Input Files & Report Headings</h2>
+
+      <div class="form-group">
+        <label for="excelInput">Upload Matrix Spreadsheet (matrix.xlsx)</label>
+        <input type="file" id="excelInput" accept=".xlsx,.xls" />
+        <span class="hint">Automatically parses subjects, grades, percentages, and empty student records.</span>
+      </div>
+
+      <div class="form-group">
+        <label for="logoInput">Upload School Logo (PNG / JPG)</label>
+        <input type="file" id="logoInput" accept="image/png,image/jpeg,image/webp" />
+        <div class="logo-preview-box" id="logoPreviewBox">
+          <span>No logo uploaded yet</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="reportTitleInput">Report Title</label>
+        <input type="text" id="reportTitleInput" value="Mock Exam Results" placeholder="e.g. Mock Exam Results, Term 1 Assessment" />
+      </div>
+
+      <div class="form-group">
+        <label for="subtitleInput">Level / Subtitle (Optional)</label>
+        <input type="text" id="subtitleInput" value="AS level" placeholder="e.g. AS level, IGCSE, Year 12" />
+      </div>
+
+      <h2><span class="step-num">2</span> Footer Layout & Content</h2>
+
+      <div class="form-group">
+        <label for="footerLayoutSelect">Footer Layout</label>
+        <select id="footerLayoutSelect">
+          <option value="split" selected>2 Sections (Left & Right)</option>
+          <option value="center">Middle (Centered Single Block)</option>
+        </select>
+
+        <div class="footer-editor-grid" id="footerSplitContainer">
+          <div>
+            <label for="footerLeftInput" style="font-size:0.8rem; color:#475569; margin-top:6px;">Left Section</label>
+            <textarea id="footerLeftInput">Upper Secondary School Campus
+Neznanog Junaka 36
+11040, Belgrade
+Serbia</textarea>
+          </div>
+          <div>
+            <label for="footerRightInput" style="font-size:0.8rem; color:#475569; margin-top:6px;">Right Section</label>
+            <textarea id="footerRightInput">+381 11 30 66 096
++381 65 30 66 097
++381 65 30 66 098
+info@bis.edu.rs</textarea>
+          </div>
+        </div>
+
+        <div class="footer-editor-grid single-col" id="footerCenterContainer" style="display: none;">
+          <div>
+            <label for="footerCenterInput" style="font-size:0.8rem; color:#475569; margin-top:6px;">Middle (Centered) Footer Text</label>
+            <textarea id="footerCenterInput" style="min-height: 110px;">Upper Secondary School Campus
+Neznanog Junaka 36, 11040, Belgrade, Serbia
++381 11 30 66 096 | +381 65 30 66 097 | +381 65 30 66 098
+info@bis.edu.rs</textarea>
+          </div>
+        </div>
+      </div>
+
+      <h2><span class="step-num">3</span> Export Options & Folder</h2>
+
+      <div class="form-group">
+        <label class="checkbox-row">
+          <input type="checkbox" id="includeEmptyCheck" checked />
+          <span>Generate reports for students with no subjects (empty reports)</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="blankMissingGradeCheck" checked />
+          <span>Leave missing/NaN grades blank instead of showing "nan"</span>
+        </label>
+      </div>
+
+      <div class="form-group">
+        <button type="button" class="btn btn-secondary" id="selectFolderBtn">
+          📁 Choose Output Folder
+        </button>
+        <div class="folder-status" id="folderStatus">
+          No folder selected (will prompt on export or download as ZIP)
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary" id="generateBtn" disabled>
+        📄 Generate All Student PDFs
+      </button>
+
+      <div class="progress-wrapper" id="progressWrapper">
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progressBarFill"></div>
+        </div>
+        <div class="progress-text" id="progressText">Preparing...</div>
+      </div>
+
+      <div class="alert-box" id="statusAlert"></div>
+    </div>
+
+    <!-- Right Preview Panel -->
+    <div class="card">
+      <div class="toolbar">
+        <div class="stats-pills">
+          <span class="pill" id="totalCountPill">0 Students Loaded</span>
+          <span class="pill empty-pill" id="emptyCountPill">0 Empty Reports</span>
+        </div>
+        <div>
+          <select id="studentPreviewSelect" disabled>
+            <option value="">-- Upload matrix.xlsx to preview --</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="preview-stage">
+        <div class="a4-sheet" id="a4Preview">
+          <div>
+            <div class="sheet-header" id="previewHeader">
+              <div class="placeholder-logo">School Logo will appear here</div>
+            </div>
+
+            <div class="title-block">
+              <h3 id="previewReportTitle">Mock Exam Results</h3>
+              <div class="subtitle" id="previewSubtitle">AS level</div>
+            </div>
+
+            <div class="student-box">
+              <div class="label">Student Name</div>
+              <div class="name" id="previewStudentName">Student Name</div>
+            </div>
+
+            <table class="grades-table">
+              <thead>
+                <tr>
+                  <th>Subject</th>
+                  <th>Grade</th>
+                  <th>Percentage</th>
+                </tr>
+              </thead>
+              <tbody id="previewTableBody">
+                <tr>
+                  <td>BIOLOGY</td>
+                  <td>A</td>
+                  <td>88%</td>
+                </tr>
+                <tr>
+                  <td>CHEMISTRY</td>
+                  <td>A</td>
+                  <td>83%</td>
+                </tr>
+                <tr>
+                  <td>MATHEMATICS</td>
+                  <td>A*</td>
+                  <td>91%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="sheet-footer" id="previewFooter">
+            <div class="footer-col footer-left" id="previewFooterLeft"></div>
+            <div class="footer-col footer-right" id="previewFooterRight"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // State
+  let parsedStudents = [];
+  let logoDataUrl = null;
+  let logoDimensions = { width: 0, height: 0 };
+  let selectedDirHandle = null;
+
+  // DOM Elements
+  const excelInput = document.getElementById('excelInput');
+  const logoInput = document.getElementById('logoInput');
+  const logoPreviewBox = document.getElementById('logoPreviewBox');
+  const reportTitleInput = document.getElementById('reportTitleInput');
+  const subtitleInput = document.getElementById('subtitleInput');
+
+  const footerLayoutSelect = document.getElementById('footerLayoutSelect');
+  const footerSplitContainer = document.getElementById('footerSplitContainer');
+  const footerCenterContainer = document.getElementById('footerCenterContainer');
+  const footerLeftInput = document.getElementById('footerLeftInput');
+  const footerRightInput = document.getElementById('footerRightInput');
+  const footerCenterInput = document.getElementById('footerCenterInput');
+
+  const includeEmptyCheck = document.getElementById('includeEmptyCheck');
+  const blankMissingGradeCheck = document.getElementById('blankMissingGradeCheck');
+  const selectFolderBtn = document.getElementById('selectFolderBtn');
+  const folderStatus = document.getElementById('folderStatus');
+  const generateBtn = document.getElementById('generateBtn');
+  const progressWrapper = document.getElementById('progressWrapper');
+  const progressBarFill = document.getElementById('progressBarFill');
+  const progressText = document.getElementById('progressText');
+  const statusAlert = document.getElementById('statusAlert');
+
+  const totalCountPill = document.getElementById('totalCountPill');
+  const emptyCountPill = document.getElementById('emptyCountPill');
+  const studentPreviewSelect = document.getElementById('studentPreviewSelect');
+
+  const previewHeader = document.getElementById('previewHeader');
+  const previewReportTitle = document.getElementById('previewReportTitle');
+  const previewSubtitle = document.getElementById('previewSubtitle');
+  const previewStudentName = document.getElementById('previewStudentName');
+  const previewTableBody = document.getElementById('previewTableBody');
+  const previewFooter = document.getElementById('previewFooter');
+
+  // Update Report Title & Subtitle live
+  reportTitleInput.addEventListener('input', () => {
+    const val = reportTitleInput.value.trim();
+    previewReportTitle.textContent = val || 'Mock Exam Results';
+  });
+
+  subtitleInput.addEventListener('input', () => {
+    const val = subtitleInput.value.trim();
+    previewSubtitle.textContent = val;
+    previewSubtitle.style.display = val ? 'block' : 'none';
+  });
+
+  // Footer layout & text live updates
+  function syncFooterPreview() {
+    const mode = footerLayoutSelect.value;
+    if (mode === 'split') {
+      footerSplitContainer.style.display = 'grid';
+      footerCenterContainer.style.display = 'none';
+      previewFooter.classList.remove('centered-mode');
+      previewFooter.innerHTML = `
+        <div class="footer-col footer-left">${escapeHtml(footerLeftInput.value)}</div>
+        <div class="footer-col footer-right">${escapeHtml(footerRightInput.value)}</div>
+      `;
+    } else {
+      footerSplitContainer.style.display = 'none';
+      footerCenterContainer.style.display = 'grid';
+      previewFooter.classList.add('centered-mode');
+      previewFooter.innerHTML = `
+        <div class="footer-col footer-center">${escapeHtml(footerCenterInput.value)}</div>
+      `;
+    }
+  }
+
+  footerLayoutSelect.addEventListener('change', syncFooterPreview);
+  footerLeftInput.addEventListener('input', syncFooterPreview);
+  footerRightInput.addEventListener('input', syncFooterPreview);
+  footerCenterInput.addEventListener('input', syncFooterPreview);
+
+  // Initialize footer preview on load
+  syncFooterPreview();
+
+  blankMissingGradeCheck.addEventListener('change', () => {
+    if (parsedStudents.length > 0) {
+      renderPreview(Number(studentPreviewSelect.value) || 0);
+    }
+  });
+
+  includeEmptyCheck.addEventListener('change', updateCounts);
+
+  // Handle Logo Upload
+  logoInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        logoDataUrl = ev.target.result;
+        logoDimensions = { width: img.naturalWidth, height: img.naturalHeight };
+
+        logoPreviewBox.innerHTML = `<img src="${logoDataUrl}" alt="School Logo" />`;
+        previewHeader.innerHTML = `<img src="${logoDataUrl}" alt="School Logo" />`;
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // Handle Excel Upload & Parsing
+  excelInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = new Uint8Array(ev.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+
+        const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: null });
+        parsedStudents = parseMatrixRows(rows);
+
+        if (parsedStudents.length === 0) {
+          showAlert('No student records found in the spreadsheet. Please check the file structure.', 'error');
+          generateBtn.disabled = true;
+          return;
+        }
+
+        populateStudentDropdown();
+        updateCounts();
+        renderPreview(0);
+        generateBtn.disabled = false;
+        showAlert(`Successfully loaded ${parsedStudents.length} students from "${file.name}".`, 'success');
+      } catch (err) {
+        console.error(err);
+        showAlert('Error reading Excel file: ' + err.message, 'error');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  });
+
+  function parseMatrixRows(rows) {
+    let headerRowIdx = -1;
+    for (let r = 0; r < Math.min(rows.length, 10); r++) {
+      const row = rows[r] || [];
+      const hasGrade = row.some(cell => String(cell || '').trim().toLowerCase() === 'grade');
+      const hasPct = row.some(cell => String(cell || '').trim().toLowerCase() === 'percentage');
+      if (hasGrade && hasPct) {
+        headerRowIdx = r;
+        break;
+      }
+    }
+
+    if (headerRowIdx === -1) {
+      throw new Error('Could not find "Grade" and "Percentage" header row.');
+    }
+
+    let subjectRowIdx = headerRowIdx - 2 >= 0 ? headerRowIdx - 2 : headerRowIdx - 1;
+    const headerRow = rows[headerRowIdx];
+    const subjectColumns = [];
+
+    for (let c = 1; c < headerRow.length; c++) {
+      const hVal = String(headerRow[c] || '').trim().toLowerCase();
+      if (hVal === 'grade') {
+        let subjName = rows[subjectRowIdx] ? rows[subjectRowIdx][c] : null;
+        if (!subjName && headerRowIdx - 1 >= 0) {
+          subjName = rows[headerRowIdx - 1][c];
+        }
+        if (subjName && String(subjName).trim() !== '') {
+          subjectColumns.push({
+            subject: String(subjName).trim(),
+            gradeCol: c,
+            pctCol: c + 1
+          });
+        }
+      }
+    }
+
+    const students = [];
+    for (let r = headerRowIdx + 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (!row || !row[0]) continue;
+
+      const studentName = String(row[0]).trim();
+      if (!studentName) continue;
+
+      const subjects = [];
+      for (const colInfo of subjectColumns) {
+        const rawGrade = row[colInfo.gradeCol];
+        const rawPct = row[colInfo.pctCol];
+
+        const gradeStr = rawGrade === null || rawGrade === undefined ? '' : String(rawGrade).trim();
+        const pctStr = rawPct === null || rawPct === undefined ? '' : String(rawPct).trim();
+
+        const isNotEnrolled = (gradeStr === '-' || gradeStr === '') && (pctStr === '-' || pctStr === '');
+        if (isNotEnrolled) continue;
+
+        subjects.push({
+          subject: colInfo.subject,
+          rawGrade: gradeStr,
+          rawPct: pctStr
+        });
+      }
+
+      students.push({
+        name: studentName,
+        subjects
+      });
+    }
+
+    return students;
+  }
+
+  function formatGrade(rawGrade) {
+    if (!rawGrade || rawGrade === '-' || rawGrade.toLowerCase() === 'nan') {
+      return blankMissingGradeCheck.checked ? '' : 'nan';
+    }
+    return rawGrade;
+  }
+
+  function formatPercentage(rawPct) {
+    if (!rawPct || rawPct === '-' || rawPct.toLowerCase() === 'nan') {
+      return '';
+    }
+    const cleaned = rawPct.replace('%', '').trim();
+    if (cleaned === '') return '';
+    return `${cleaned}%`;
+  }
+
+  function populateStudentDropdown() {
+    studentPreviewSelect.innerHTML = '';
+    parsedStudents.forEach((st, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx;
+      const tag = st.subjects.length === 0 ? ' [Empty Report]' : ` (${st.subjects.length} subjects)`;
+      opt.textContent = `${st.name}${tag}`;
+      studentPreviewSelect.appendChild(opt);
+    });
+    studentPreviewSelect.disabled = false;
+  }
+
+  studentPreviewSelect.addEventListener('change', (e) => {
+    renderPreview(Number(e.target.value));
+  });
+
+  function updateCounts() {
+    const emptyCount = parsedStudents.filter(s => s.subjects.length === 0).length;
+    const toGenerate = includeEmptyCheck.checked
+      ? parsedStudents.length
+      : parsedStudents.length - emptyCount;
+
+    totalCountPill.textContent = `${toGenerate} Reports to Export`;
+    emptyCountPill.textContent = `${emptyCount} Empty Student${emptyCount === 1 ? '' : 's'}`;
+  }
+
+  function renderPreview(index) {
+    const student = parsedStudents[index];
+    if (!student) return;
+
+    previewStudentName.textContent = student.name;
+    previewReportTitle.textContent = reportTitleInput.value.trim() || 'Mock Exam Results';
+    previewSubtitle.textContent = subtitleInput.value.trim();
+    previewSubtitle.style.display = subtitleInput.value.trim() ? 'block' : 'none';
+
+    previewTableBody.innerHTML = '';
+    if (student.subjects.length === 0) {
+      previewTableBody.innerHTML = `
+        <tr class="empty-row">
+          <td colspan="3">No exam results recorded for this student.</td>
+        </tr>
+      `;
+    } else {
+      student.subjects.forEach(item => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(item.subject)}</td>
+          <td>${escapeHtml(formatGrade(item.rawGrade))}</td>
+          <td>${escapeHtml(formatPercentage(item.rawPct))}</td>
+        `;
+        previewTableBody.appendChild(tr);
+      });
+    }
+  }
+
+  // Choose Output Folder using File System Access API
+  selectFolderBtn.addEventListener('click', async () => {
+    if (!('showDirectoryPicker' in window)) {
+      showAlert(
+        'Your current browser does not support direct folder access (use Chrome, Edge, or Opera). You can still click "Generate All Student PDFs" to download a single ZIP archive containing all PDFs.',
+        'error'
+      );
+      return;
+    }
+
+    try {
+      selectedDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      folderStatus.textContent = `Selected Folder: ${selectedDirHandle.name}`;
+      folderStatus.classList.add('selected');
+      statusAlert.style.display = 'none';
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        showAlert('Could not access folder: ' + err.message, 'error');
+      }
+    }
+  });
+
+  // Generate PDFs
+  generateBtn.addEventListener('click', async () => {
+    if (parsedStudents.length === 0) return;
+
+    const studentsToProcess = includeEmptyCheck.checked
+      ? parsedStudents
+      : parsedStudents.filter(s => s.subjects.length > 0);
+
+    if (studentsToProcess.length === 0) {
+      showAlert('No students match the selected export criteria.', 'error');
+      return;
+    }
+
+    let useZipFallback = false;
+    if ('showDirectoryPicker' in window) {
+      if (!selectedDirHandle) {
+        try {
+          selectedDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+          folderStatus.textContent = `Selected Folder: ${selectedDirHandle.name}`;
+          folderStatus.classList.add('selected');
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+          useZipFallback = true;
+        }
+      }
+    } else {
+      useZipFallback = true;
+    }
+
+    generateBtn.disabled = true;
+    progressWrapper.style.display = 'block';
+    statusAlert.style.display = 'none';
+
+    const zip = useZipFallback ? new JSZip() : null;
+    const usedFilenames = new Set();
+
+    try {
+      for (let i = 0; i < studentsToProcess.length; i++) {
+        const student = studentsToProcess[i];
+        const pdfDoc = buildStudentPdf(student);
+        const pdfArrayBuffer = pdfDoc.output('arraybuffer');
+
+        let baseName = sanitizeFilename(student.name);
+        let fileName = `${baseName}.pdf`;
+        let counter = 2;
+        while (usedFilenames.has(fileName.toLowerCase())) {
+          fileName = `${baseName} (${counter}).pdf`;
+          counter++;
+        }
+        usedFilenames.add(fileName.toLowerCase());
+
+        if (!useZipFallback && selectedDirHandle) {
+          const fileHandle = await selectedDirHandle.getFileHandle(fileName, { create: true });
+          const writable = await fileHandle.createWritable();
+          await writable.write(pdfArrayBuffer);
+          await writable.close();
+        } else {
+          zip.file(fileName, pdfArrayBuffer);
+        }
+
+        const pct = Math.round(((i + 1) / studentsToProcess.length) * 100);
+        progressBarFill.style.width = `${pct}%`;
+        progressText.textContent = `Generating ${i + 1} of ${studentsToProcess.length}: ${fileName}`;
+
+        if (i % 5 === 0) {
+          await new Promise(r => setTimeout(r, 10));
+        }
+      }
+
+      if (useZipFallback && zip) {
+        progressText.textContent = 'Packaging ZIP archive...';
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(zipBlob);
+        link.download = 'Mock_Assessment_Reports.zip';
+        link.click();
+        URL.revokeObjectURL(link.href);
+        showAlert(`Generated ${studentsToProcess.length} PDF reports and downloaded as Mock_Assessment_Reports.zip.`, 'success');
+      } else {
+        showAlert(`Successfully saved ${studentsToProcess.length} PDF reports to folder "${selectedDirHandle.name}".`, 'success');
+      }
+    } catch (err) {
+      console.error(err);
+      showAlert('Error generating PDFs: ' + err.message, 'error');
+    } finally {
+      generateBtn.disabled = false;
+    }
+  });
+
+  /**
+   * Builds a vector-sharp A4 PDF report for a single student using jsPDF
+   */
+  function buildStudentPdf(student) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
+    });
+
+    const pageWidth = doc.internal.pageSize.getWidth();   // 210mm
+    const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
+    const marginLeft = 20;
+    const marginRight = 20;
+    const contentWidth = pageWidth - marginLeft - marginRight;
+
+    const bisNavy = [20, 40, 100];
+    const bisGold = [245, 196, 0];
+    const slateText = [51, 65, 85];
+
+    let cursorY = 16;
+
+    // 1. Top Logo
+    if (logoDataUrl && logoDimensions.width > 0) {
+      const maxLogoWidth = 170;
+      const maxLogoHeight = 26;
+      const ratio = Math.min(
+        maxLogoWidth / logoDimensions.width,
+        maxLogoHeight / logoDimensions.height
+      );
+      const drawW = logoDimensions.width * ratio;
+      const drawH = logoDimensions.height * ratio;
+
+      doc.addImage(logoDataUrl, marginLeft, cursorY, drawW, drawH);
+      cursorY += drawH + 8;
+    } else {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.setTextColor(...bisNavy);
+      doc.text('BRITISH INTERNATIONAL SCHOOL', marginLeft, cursorY + 8);
+      cursorY += 16;
+    }
+
+    // 2. Editable Title Block ("Mock Exam Results" by default + optional subtitle)
+    doc.setDrawColor(...bisNavy);
+    doc.setLineWidth(0.8);
+    doc.line(marginLeft, cursorY, pageWidth - marginRight, cursorY);
+    cursorY += 9;
+
+    const reportTitle = reportTitleInput.value.trim() || 'Mock Exam Results';
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(18);
+    doc.setTextColor(...bisNavy);
+    doc.text(reportTitle, marginLeft, cursorY);
+
+    const subtitle = subtitleInput.value.trim();
+    if (subtitle) {
+      cursorY += 7;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.setTextColor(59, 89, 152);
+      doc.text(subtitle, marginLeft, cursorY);
+    }
+
+    cursorY += 5;
+    doc.setDrawColor(...bisGold);
+    doc.setLineWidth(0.7);
+    doc.line(marginLeft, cursorY, pageWidth - marginRight, cursorY);
+    cursorY += 10;
+
+    // 3. Student Name Callout Box
+    doc.setFillColor(248, 250, 252);
+    doc.rect(marginLeft, cursorY, contentWidth, 16, 'F');
+    doc.setFillColor(...bisNavy);
+    doc.rect(marginLeft, cursorY, 1.5, 16, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('STUDENT NAME', marginLeft + 5, cursorY + 5.5);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(15, 23, 42);
+    doc.text(student.name, marginLeft + 5, cursorY + 12.5);
+
+    cursorY += 24;
+
+    // 4. Subjects, Grade & Percentage Table
+    const tableBody = student.subjects.length > 0
+      ? student.subjects.map(item => [
+          item.subject,
+          formatGrade(item.rawGrade),
+          formatPercentage(item.rawPct)
+        ])
+      : [[
+          {
+            content: 'No exam results recorded for this student.',
+            colSpan: 3,
+            styles: { halign: 'center', fontStyle: 'italic', textColor: [148, 163, 184] }
+          }
+        ]];
+
+    doc.autoTable({
+      startY: cursorY,
+      margin: { left: marginLeft, right: marginRight },
+      head: [['Subject', 'Grade', 'Percentage']],
+      body: tableBody,
+      theme: 'striped',
+      headStyles: {
+        fillColor: bisNavy,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 10.5,
+        cellPadding: 3.8
+      },
+      bodyStyles: {
+        fontSize: 10.5,
+        textColor: [30, 41, 59],
+        cellPadding: 3.6
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252]
+      },
+      columnStyles: {
+        0: { halign: 'left', cellWidth: 'auto' },
+        1: { halign: 'center', cellWidth: 35, fontStyle: 'bold' },
+        2: { halign: 'right', cellWidth: 40 }
+      },
+      didParseCell: function (data) {
+        if (data.section === 'head') {
+          if (data.column.index === 1) data.cell.styles.halign = 'center';
+          if (data.column.index === 2) data.cell.styles.halign = 'right';
+        }
+      }
+    });
+
+    // 5. Dynamic Editable Footer (2 Sections Left/Right OR Centered Middle)
+    const mode = footerLayoutSelect.value;
+    const lineHeight = 4.3;
+    doc.setFontSize(8.8);
+
+    if (mode === 'split') {
+      const leftLines = footerLeftInput.value.split('\n');
+      const rightLines = footerRightInput.value.split('\n');
+      const maxLines = Math.max(leftLines.length, rightLines.length, 1);
+
+      const footerHeight = maxLines * lineHeight + 8;
+      const footerTopY = pageHeight - 14 - footerHeight;
+
+      doc.setDrawColor(...bisNavy);
+      doc.setLineWidth(0.5);
+      doc.line(marginLeft, footerTopY, pageWidth - marginRight, footerTopY);
+
+      const textStartY = footerTopY + 5.5;
+      const rightX = pageWidth - marginRight;
+
+      leftLines.forEach((line, idx) => {
+        doc.setFont('helvetica', idx === 0 ? 'bold' : 'normal');
+        doc.setTextColor(...(idx === 0 ? bisNavy : slateText));
+        doc.text(line, marginLeft, textStartY + idx * lineHeight);
+      });
+
+      rightLines.forEach((line, idx) => {
+        const isEmail = line.includes('@');
+        doc.setFont('helvetica', isEmail ? 'bold' : 'normal');
+        doc.setTextColor(...(isEmail ? bisNavy : slateText));
+        doc.text(line, rightX, textStartY + idx * lineHeight, { align: 'right' });
+      });
+    } else {
+      const centerLines = footerCenterInput.value.split('\n');
+      const maxLines = Math.max(centerLines.length, 1);
+
+      const footerHeight = maxLines * lineHeight + 8;
+      const footerTopY = pageHeight - 14 - footerHeight;
+
+      doc.setDrawColor(...bisNavy);
+      doc.setLineWidth(0.5);
+      doc.line(marginLeft, footerTopY, pageWidth - marginRight, footerTopY);
+
+      const textStartY = footerTopY + 5.5;
+      const centerX = pageWidth / 2;
+
+      centerLines.forEach((line, idx) => {
+        const isHighlight = idx === 0 || line.includes('@');
+        doc.setFont('helvetica', isHighlight ? 'bold' : 'normal');
+        doc.setTextColor(...(isHighlight ? bisNavy : slateText));
+        doc.text(line, centerX, textStartY + idx * lineHeight, { align: 'center' });
+      });
+    }
+
+    return doc;
+  }
+
+  function sanitizeFilename(name) {
+    return name.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim() || 'Student_Report';
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showAlert(message, type) {
+    statusAlert.textContent = message;
+    statusAlert.className = `alert-box ${type}`;
+  }
+</script>
+
+</body>
+</html>
