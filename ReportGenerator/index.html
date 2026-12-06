@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Examiner's Marking Report Generator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- PDF.js for client-side PDF parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Chart.js for data visualization -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- jsPDF & jsPDF-AutoTable for 3-page PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    /* Custom scrollbar for log and preview */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 6px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* A4 Page aspect ratio preview styling */
+    .a4-preview-sheet {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Header Banner -->
+  <header class="bg-[#1F3864] text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="p-2.5 bg-white/10 rounded-xl border border-white/15">
+          <svg class="w-6 h-6 text-blue-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Examiner's Marking Report Generator</h1>
+          <p class="text-xs sm:text-sm text-blue-200">Scan <code class="bg-white/15 px-1.5 py-0.5 rounded text-white">*marked*.pdf</code> files locally &amp; generate a 3-page summary PDF</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-blue-200 bg-white/10 px-3 py-1.5 rounded-full self-start sm:self-auto">
+        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span>100% Client-Side • Private</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+
+      <!-- Left Column: Controls & Processing Log (4 cols on desktop) -->
+      <div class="lg:col-span-4 space-y-6">
+
+        <!-- Step 1: Folder / File Upload Card -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <div class="flex items-center gap-2.5 mb-4">
+            <span class="flex items-center justify-center w-7 h-7 rounded-full bg-blue-100 text-blue-700 font-bold text-sm">1</span>
+            <h2 class="text-base font-semibold text-slate-900">Select Marked PDFs Folder</h2>
+          </div>
+
+          <!-- Hidden Folder & Multi-File Inputs -->
+          <input type="file" id="folderInput" webkitdirectory directory multiple class="hidden" />
+          <input type="file" id="filesInput" accept=".pdf,application/pdf" multiple class="hidden" />
+
+          <!-- Drag & Drop / Folder Picker Zone -->
+          <div
+            id="dropZone"
+            role="button"
+            tabindex="0"
+            class="group border-2 border-dashed border-slate-300 hover:border-[#2F5597] hover:bg-blue-50/40 rounded-xl p-6 text-center cursor-pointer transition-all duration-200"
+          >
+            <div class="mx-auto w-12 h-12 rounded-full bg-blue-50 group-hover:bg-blue-100 text-[#2F5597] flex items-center justify-center mb-3 transition-colors">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+              </svg>
+            </div>
+            <p class="text-sm font-semibold text-slate-800">Click to Choose Folder</p>
+            <p class="text-xs text-slate-500 mt-1">or drag &amp; drop an entire folder here</p>
+            <p class="text-[11px] text-slate-400 mt-2">Automatically filters for <code class="text-slate-600">*marked*.pdf</code></p>
+          </div>
+
+          <!-- Alternative File Picker Button for Mobile/iOS compatibility -->
+          <div class="mt-3 text-center">
+            <button
+              type="button"
+              id="selectFilesBtn"
+              class="text-xs font-medium text-[#2F5597] hover:text-[#1F3864] underline underline-offset-2 py-1 px-2"
+            >
+              Or select individual PDF files instead
+            </button>
+          </div>
+        </section>
+
+        <!-- Step 2: Report Name & Global Average Grade -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-4">
+          <div class="flex items-center gap-2.5">
+            <span class="flex items-center justify-center w-7 h-7 rounded-full bg-blue-100 text-blue-700 font-bold text-sm">2</span>
+            <h2 class="text-base font-semibold text-slate-900">Report Name &amp; Global Average</h2>
+          </div>
+
+          <!-- Output Filename -->
+          <div>
+            <label for="reportNameInput" class="block text-xs font-medium text-slate-600 mb-1.5">
+              Output PDF Filename
+            </label>
+            <div class="flex rounded-xl shadow-sm">
+              <input
+                type="text"
+                id="reportNameInput"
+                value="Summary_Marking_Report"
+                placeholder="e.g. IGCSE_CH1-3_Report"
+                class="flex-1 min-w-0 block w-full px-3.5 py-2.5 rounded-l-xl border border-slate-300 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+              />
+              <span class="inline-flex items-center px-3 rounded-r-xl border border-l-0 border-slate-300 bg-slate-100 text-slate-500 text-sm font-medium">
+                .pdf
+              </span>
+            </div>
+          </div>
+
+          <!-- Global Average Grade & Percentage Inputs -->
+          <div class="pt-3 border-t border-slate-100">
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="globalGradeSelect" class="block text-xs font-medium text-slate-600">
+                Global Average Grade <span class="text-slate-400 font-normal">(Optional)</span>
+              </label>
+              <span id="globalResolvedBadge" class="text-[11px] font-medium text-slate-500">
+                Not set
+              </span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <select
+                id="globalGradeSelect"
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+              >
+                <option value="">None</option>
+                <option value="A*">Grade A*</option>
+                <option value="A">Grade A</option>
+                <option value="B">Grade B</option>
+                <option value="C">Grade C</option>
+                <option value="D">Grade D</option>
+                <option value="E">Grade E</option>
+                <option value="F">Grade F</option>
+                <option value="G">Grade G</option>
+                <option value="U">Grade U</option>
+              </select>
+
+              <div class="flex rounded-xl shadow-sm">
+                <input
+                  type="number"
+                  id="globalPctInput"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  placeholder="Global %"
+                  class="flex-1 min-w-0 block w-full px-3 py-2.5 rounded-l-xl border border-slate-300 text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+                />
+                <span class="inline-flex items-center px-2.5 rounded-r-xl border border-l-0 border-slate-300 bg-slate-100 text-slate-500 text-xs font-semibold">
+                  %
+                </span>
+              </div>
+            </div>
+            <p id="boundariesHint" class="text-[11px] text-slate-400 mt-1.5">
+              Auto-syncs with PDF grade boundaries (A* 90%, A 80%, B 70%, C 60%, D 50%, E 40%, F 30%, G 20%).
+            </p>
+          </div>
+        </section>
+
+        <!-- Step 3: Download PDF -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <div class="flex items-center gap-2.5 mb-3">
+            <span class="flex items-center justify-center w-7 h-7 rounded-full bg-blue-100 text-blue-700 font-bold text-sm">3</span>
+            <h2 class="text-base font-semibold text-slate-900">Export 3-Page A4 PDF</h2>
+          </div>
+          <button
+            type="button"
+            id="downloadPdfBtn"
+            disabled
+            class="w-full py-3 px-4 rounded-xl font-semibold text-sm text-white bg-[#2F5597] hover:bg-[#1F3864] disabled:bg-slate-300 disabled:cursor-not-allowed shadow-sm transition-all flex items-center justify-center gap-2"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Download Summary PDF</span>
+          </button>
+          <p id="exportHint" class="text-xs text-slate-400 text-center mt-2">
+            Select a folder with marked PDFs to enable export.
+          </p>
+        </section>
+
+        <!-- Live Processing Log -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-semibold text-slate-900">Processing Log</h3>
+            <span id="logCounter" class="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0 files</span>
+          </div>
+          <div id="statusLog" class="bg-slate-900 text-slate-200 font-mono text-xs rounded-xl p-3.5 h-52 overflow-y-auto space-y-1.5 leading-relaxed">
+            <div class="text-slate-400">Ready. Waiting for folder or PDF selection...</div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Right Column: Interactive 3-Page Live Preview (8 cols on desktop) -->
+      <div class="lg:col-span-8 flex flex-col">
+
+        <!-- Preview Header & Page Navigation Tabs -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold text-slate-900">Live Report Preview</h2>
+            <p class="text-xs text-slate-500" id="previewSubtitle">Inspect all 3 pages before downloading your PDF</p>
+          </div>
+
+          <!-- View Mode / Page Tabs -->
+          <div class="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl" role="tablist">
+            <button type="button" data-tab="all" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-[#2F5597] shadow-sm transition-all">
+              All Pages (3)
+            </button>
+            <button type="button" data-tab="page1" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
+              Page 1: Table
+            </button>
+            <button type="button" data-tab="page2" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
+              Page 2: Graphs
+            </button>
+            <button type="button" data-tab="page3" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all">
+              Page 3: Feedback
+            </button>
+          </div>
+        </div>
+
+        <!-- Empty State Placeholder -->
+        <div id="emptyPreviewState" class="bg-white rounded-2xl border border-slate-200 p-10 sm:p-16 text-center flex-1 flex flex-col items-center justify-center">
+          <div class="w-16 h-16 rounded-2xl bg-blue-50 text-[#2F5597] flex items-center justify-center mb-4">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-semibold text-slate-900 mb-1">No Marking Reports Loaded Yet</h3>
+          <p class="text-sm text-slate-500 max-w-md mb-6">
+            Select your folder containing <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">*marked*.pdf</code> files on the left to automatically extract scores, generate charts, and build the 3-page report.
+          </p>
+          <button type="button" id="emptyStateTriggerBtn" class="px-5 py-2.5 rounded-xl bg-[#2F5597] hover:bg-[#1F3864] text-white text-sm font-semibold shadow-sm transition-colors">
+            Choose Folder Now
+          </button>
+        </div>
+
+        <!-- Report Pages Container -->
+        <div id="reportPagesContainer" class="hidden space-y-8">
+
+          <!-- ==================== PAGE 1 PREVIEW ==================== -->
+          <article id="previewPage1" class="report-page a4-preview-sheet rounded-2xl p-6 sm:p-10">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-4 mb-6">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-[#2F5597] bg-blue-50 px-2.5 py-1 rounded-md">Page 1 of 3</span>
+                <h3 class="text-lg sm:text-xl font-bold text-[#1F3864] mt-2">EXAMINER'S SUMMARY REPORT — CANDIDATE RESULTS</h3>
+                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Sorted from highest score to lowest score.</p>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-[#2F5597] text-white text-xs sm:text-sm">
+                    <th class="py-3 px-4 text-center font-semibold w-16">Rank</th>
+                    <th class="py-3 px-4 font-semibold">Candidate Name</th>
+                    <th class="py-3 px-4 text-center font-semibold">Score</th>
+                    <th class="py-3 px-4 text-center font-semibold">Percentage</th>
+                    <th class="py-3 px-4 text-center font-semibold">Grade</th>
+                  </tr>
+                </thead>
+                <tbody id="candidatesTableBody" class="divide-y divide-slate-200 text-xs sm:text-sm">
+                  <!-- Populated dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <!-- ==================== PAGE 2 PREVIEW ==================== -->
+          <article id="previewPage2" class="report-page a4-preview-sheet rounded-2xl p-6 sm:p-10">
+            <div class="border-b border-slate-200 pb-4 mb-6">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-[#2F5597] bg-blue-50 px-2.5 py-1 rounded-md">Page 2 of 3</span>
+              <h3 class="text-lg sm:text-xl font-bold text-[#1F3864] mt-2">PERFORMANCE ANALYTICS &amp; GRADE DISTRIBUTION</h3>
+              <div class="mt-3 flex flex-wrap items-center gap-3 sm:gap-5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl px-4 py-3">
+                <div>
+                  <span class="text-slate-500 font-medium">Class Average Mark:</span>
+                  <span id="avgMarkDisplay" class="font-bold text-slate-900 ml-1">—</span>
+                </div>
+                <div class="hidden sm:block text-slate-300">|</div>
+                <div>
+                  <span class="text-slate-500 font-medium">Class Average %:</span>
+                  <span id="avgPctDisplay" class="font-bold text-[#2F5597] ml-1">—</span>
+                </div>
+                <div id="globalSummaryDivider" class="hidden text-slate-300">|</div>
+                <div id="globalSummaryContainer" class="hidden">
+                  <span class="text-slate-500 font-medium">Global Average:</span>
+                  <span id="globalSummaryDisplay" class="font-bold text-emerald-700 ml-1">—</span>
+                </div>
+                <div class="hidden sm:block text-slate-300">|</div>
+                <div>
+                  <span class="text-slate-500 font-medium">Candidates:</span>
+                  <span id="totalCandidatesDisplay" class="font-bold text-slate-900 ml-1">—</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Charts Grid -->
+            <div class="space-y-8">
+              <div class="bg-white border border-slate-200 rounded-xl p-4">
+                <div class="relative w-full h-64 sm:h-72">
+                  <canvas id="gradeDistCanvas"></canvas>
+                </div>
+              </div>
+
+              <div class="bg-white border border-slate-200 rounded-xl p-4">
+                <div class="relative w-full h-72 sm:h-80">
+                  <canvas id="candidateAvgCanvas"></canvas>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- ==================== PAGE 3 PREVIEW ==================== -->
+          <article id="previewPage3" class="report-page a4-preview-sheet rounded-2xl p-6 sm:p-10">
+            <div class="border-b border-slate-200 pb-4 mb-6">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-[#2F5597] bg-blue-50 px-2.5 py-1 rounded-md">Page 3 of 3</span>
+              <h3 class="text-lg sm:text-xl font-bold text-[#1F3864] mt-2">CONSOLIDATED FEEDBACK SUMMARY</h3>
+              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Unique items compiled across all candidate reports (duplicates removed).</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <!-- Areas of Strength -->
+              <div class="bg-emerald-50/50 border border-emerald-200 rounded-xl p-5">
+                <div class="flex items-center gap-2 mb-3">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                  <h4 class="text-base font-bold text-[#2F5597]">Areas of Strength</h4>
+                </div>
+                <ul id="strengthsList" class="space-y-2 text-xs sm:text-sm text-slate-700 list-disc pl-5">
+                  <!-- Populated dynamically -->
+                </ul>
+              </div>
+
+              <!-- Areas for Growth -->
+              <div class="bg-amber-50/50 border border-amber-200 rounded-xl p-5">
+                <div class="flex items-center gap-2 mb-3">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span>
+                  <h4 class="text-base font-bold text-[#2F5597]">Areas for Growth</h4>
+                </div>
+                <ul id="growthList" class="space-y-2 text-xs sm:text-sm text-slate-700 list-disc pl-5">
+                  <!-- Populated dynamically -->
+                </ul>
+              </div>
+            </div>
+          </article>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Custom Toast Notification Banner (No alert() used) -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden max-w-sm bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 text-sm flex items-center gap-3">
+    <span id="toastIcon" class="text-emerald-400 font-bold">✓</span>
+    <span id="toastMessage">Report ready!</span>
+  </div>
+
+  <script>
+    // Configure PDF.js worker
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    // Default IGCSE Grade Boundaries (% of max)
+    const DEFAULT_GRADE_BOUNDARIES = {
+      'A*': 90,
+      'A': 80,
+      'B': 70,
+      'C': 60,
+      'D': 50,
+      'E': 40,
+      'F': 30,
+      'G': 20,
+      'U': 0
+    };
+
+    // Global State
+    let extractedRecords = [];
+    let activeGradeBoundaries = { ...DEFAULT_GRADE_BOUNDARIES };
+    let gradeChartInstance = null;
+    let avgChartInstance = null;
+
+    // DOM Elements
+    const dropZone = document.getElementById('dropZone');
+    const folderInput = document.getElementById('folderInput');
+    const filesInput = document.getElementById('filesInput');
+    const selectFilesBtn = document.getElementById('selectFilesBtn');
+    const emptyStateTriggerBtn = document.getElementById('emptyStateTriggerBtn');
+    const reportNameInput = document.getElementById('reportNameInput');
+    const globalGradeSelect = document.getElementById('globalGradeSelect');
+    const globalPctInput = document.getElementById('globalPctInput');
+    const globalResolvedBadge = document.getElementById('globalResolvedBadge');
+    const boundariesHint = document.getElementById('boundariesHint');
+    const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+    const exportHint = document.getElementById('exportHint');
+    const statusLog = document.getElementById('statusLog');
+    const logCounter = document.getElementById('logCounter');
+    const emptyPreviewState = document.getElementById('emptyPreviewState');
+    const reportPagesContainer = document.getElementById('reportPagesContainer');
+
+    // Event Listeners for File/Folder Inputs
+    dropZone.addEventListener('click', () => folderInput.click());
+    dropZone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        folderInput.click();
+      }
+    });
+    emptyStateTriggerBtn.addEventListener('click', () => folderInput.click());
+    selectFilesBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      filesInput.click();
+    });
+
+    folderInput.addEventListener('change', (e) => {
+      if (e.target.files?.length) {
+        processSelectedFiles(Array.from(e.target.files));
+      }
+    });
+
+    filesInput.addEventListener('change', (e) => {
+      if (e.target.files?.length) {
+        processSelectedFiles(Array.from(e.target.files));
+      }
+    });
+
+    // Drag-and-Drop Folder & File Support
+    ['dragenter', 'dragover'].forEach((evt) => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.add('border-[#2F5597]', 'bg-blue-50/70');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((evt) => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.remove('border-[#2F5597]', 'bg-blue-50/70');
+      });
+    });
+
+    dropZone.addEventListener('drop', async (e) => {
+      const items = e.dataTransfer?.items;
+      if (items && items.length > 0 && items[0].webkitGetAsEntry) {
+        const files = [];
+        const traverseEntry = (entry) =>
+          new Promise((resolve) => {
+            if (entry.isFile) {
+              entry.file((file) => {
+                files.push(file);
+                resolve();
+              }, () => resolve());
+            } else if (entry.isDirectory) {
+              const reader = entry.createReader();
+              const readAllEntries = () => {
+                reader.readEntries(async (entries) => {
+                  if (!entries.length) {
+                    resolve();
+                  } else {
+                    for (const subEntry of entries) {
+                      await traverseEntry(subEntry);
+                    }
+                    readAllEntries();
+                  }
+                }, () => resolve());
+              };
+              readAllEntries();
+            } else {
+              resolve();
+            }
+          });
+
+        for (const item of items) {
+          const entry = item.webkitGetAsEntry();
+          if (entry) await traverseEntry(entry);
+        }
+        processSelectedFiles(files);
+      } else if (e.dataTransfer?.files?.length) {
+        processSelectedFiles(Array.from(e.dataTransfer.files));
+      }
+    });
+
+    // Page Navigation Tabs
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => {
+          b.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition-all';
+        });
+        btn.className = 'tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-[#2F5597] shadow-sm transition-all';
+
+        const target = btn.dataset.tab;
+        const p1 = document.getElementById('previewPage1');
+        const p2 = document.getElementById('previewPage2');
+        const p3 = document.getElementById('previewPage3');
+
+        if (target === 'all') {
+          p1.classList.remove('hidden');
+          p2.classList.remove('hidden');
+          p3.classList.remove('hidden');
+        } else {
+          p1.classList.toggle('hidden', target !== 'page1');
+          p2.classList.toggle('hidden', target !== 'page2');
+          p3.classList.toggle('hidden', target !== 'page3');
+        }
+      });
+    });
+
+    // Global Average Grade & Percentage Live Controls
+    globalGradeSelect.addEventListener('change', () => {
+      const selectedGrade = globalGradeSelect.value;
+      if (selectedGrade && Object.prototype.hasOwnProperty.call(activeGradeBoundaries, selectedGrade)) {
+        globalPctInput.value = activeGradeBoundaries[selectedGrade];
+      } else {
+        globalPctInput.value = '';
+      }
+      updateGlobalBadgeAndRefresh();
+    });
+
+    globalPctInput.addEventListener('input', () => {
+      const rawPct = parseFloat(globalPctInput.value);
+      if (!Number.isNaN(rawPct) && rawPct >= 0 && rawPct <= 100) {
+        globalGradeSelect.value = getGradeForPercentage(rawPct, activeGradeBoundaries);
+      } else if (globalPctInput.value.trim() === '') {
+        globalGradeSelect.value = '';
+      }
+      updateGlobalBadgeAndRefresh();
+    });
+
+    function getGradeForPercentage(pct, boundaries) {
+      const ordered = ['A*', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'U'];
+      for (const g of ordered) {
+        if (pct >= (boundaries[g] ?? 0)) {
+          return g;
+        }
+      }
+      return 'U';
+    }
+
+    function getGlobalBenchmark() {
+      const gradeRaw = globalGradeSelect.value.trim().toUpperCase();
+      const pctRaw = parseFloat(globalPctInput.value);
+      const maxPossible = extractedRecords[0]?.maxScore || 60;
+
+      if (!gradeRaw && Number.isNaN(pctRaw)) {
+        return null;
+      }
+
+      const pct = !Number.isNaN(pctRaw)
+        ? Math.max(0, Math.min(100, pctRaw))
+        : (activeGradeBoundaries[gradeRaw] ?? null);
+
+      if (pct === null) return null;
+
+      const grade = gradeRaw || getGradeForPercentage(pct, activeGradeBoundaries);
+      const score = Number(((pct / 100) * maxPossible).toFixed(2));
+
+      return { grade, pct, score, maxPossible };
+    }
+
+    function updateGlobalBadgeAndRefresh() {
+      const benchmark = getGlobalBenchmark();
+      if (!benchmark) {
+        globalResolvedBadge.textContent = 'Not set';
+        globalResolvedBadge.className = 'text-[11px] font-medium text-slate-500';
+      } else {
+        globalResolvedBadge.textContent = `Grade ${benchmark.grade} (${benchmark.pct}% • ${benchmark.score}/${benchmark.maxPossible})`;
+        globalResolvedBadge.className = 'text-[11px] font-semibold text-emerald-700';
+      }
+
+      if (extractedRecords.length > 0) {
+        renderPreviewAndCharts(extractedRecords);
+      }
+    }
+
+    // Logging & Toast Utilities
+    function clearLog() {
+      statusLog.innerHTML = '';
+    }
+
+    function appendLog(message, type = 'info') {
+      const line = document.createElement('div');
+      const colorMap = {
+        info: 'text-slate-300',
+        success: 'text-emerald-400',
+        warn: 'text-amber-300',
+        error: 'text-rose-400'
+      };
+      line.className = colorMap[type] || 'text-slate-300';
+      line.textContent = message;
+      statusLog.appendChild(line);
+      statusLog.scrollTop = statusLog.scrollHeight;
+    }
+
+    let toastTimeout = null;
+    function showToast(message, isError = false) {
+      const banner = document.getElementById('toastBanner');
+      const icon = document.getElementById('toastIcon');
+      const msg = document.getElementById('toastMessage');
+
+      icon.textContent = isError ? '!' : '✓';
+      icon.className = isError ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold';
+      msg.textContent = message;
+
+      banner.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => banner.classList.add('hidden'), 4000);
+    }
+
+    /**
+     * Parses Page 1 of a PDF file for EXAMINER'S MARKING REPORT details
+     */
+    async function parseMarkingReportPDF(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      if (!pdf.numPages) return null;
+
+      const page1 = await pdf.getPage(1);
+      const textContent = await page1.getTextContent();
+
+      // Reconstruct readable lines using Y-coordinate clustering
+      const items = textContent.items
+        .filter((item) => item.str && item.str.trim().length > 0)
+        .map((item) => ({
+          str: item.str,
+          x: item.transform[4],
+          y: item.transform[5]
+        }));
+
+      items.sort((a, b) => {
+        if (Math.abs(b.y - a.y) > 4) return b.y - a.y;
+        return a.x - b.x;
+      });
+
+      const lines = [];
+      let currentLine = [];
+      let lastY = null;
+
+      for (const item of items) {
+        if (lastY === null || Math.abs(item.y - lastY) <= 4) {
+          currentLine.push(item.str);
+        } else {
+          lines.push(currentLine.join(' ').replace(/\s+/g, ' ').trim());
+          currentLine = [item.str];
+        }
+        lastY = item.y;
+      }
+      if (currentLine.length) {
+        lines.push(currentLine.join(' ').replace(/\s+/g, ' ').trim());
+      }
+
+      const fullText = lines.join('\n');
+
+      // Verify Examiner's Marking Report header
+      if (!/EXAMINER['’]?S\s+MARKING\s+REPORT/i.test(fullText)) {
+        return null;
+      }
+
+      // 1. Extract Candidate Name
+      const candMatch = fullText.match(/Candidate:\s*(.+)/i);
+      const candidate = candMatch ? candMatch[1].trim() : 'Unknown';
+
+      // 2. Extract Total Score, Max Score, Percentage, and Grade
+      const scoreMatch = fullText.match(
+        /Total:\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*(\d+(?:\.\d+)?)%\s*Grade:\s*([A-Z]\*?|U)/i
+      );
+
+      let score = 0;
+      let maxScore = 60;
+      let percentage = 0;
+      let grade = 'N/A';
+
+      if (scoreMatch) {
+        score = parseFloat(scoreMatch[1]);
+        maxScore = parseFloat(scoreMatch[2]);
+        percentage = parseFloat(scoreMatch[3]);
+        grade = scoreMatch[4].toUpperCase();
+      }
+
+      // 3. Extract Areas of Strength
+      const strengths = [];
+      const strengthBlock = fullText.match(/Areas of Strength\s*([\s\S]*?)\s*Areas for Growth/i);
+      if (strengthBlock) {
+        for (const rawLine of strengthBlock[1].split('\n')) {
+          const clean = rawLine.replace(/^[•\-\*\u2022\u25CF]\s*/, '').trim();
+          if (clean) strengths.push(clean);
+        }
+      }
+
+      // 4. Extract Areas for Growth
+      const growth = [];
+      const growthBlock = fullText.match(/Areas for Growth\s*([\s\S]*?)\s*(?:Grade boundaries|$)/i);
+      if (growthBlock) {
+        for (const rawLine of growthBlock[1].split('\n')) {
+          const clean = rawLine.replace(/^[•\-\*\u2022\u25CF]\s*/, '').trim();
+          if (clean) growth.push(clean);
+        }
+      }
+
+      // 5. Extract Grade Boundaries if present
+      let parsedBoundaries = null;
+      const boundaryMatch = fullText.match(/Grade boundaries[^\n:]*:\s*(.+)/i);
+      if (boundaryMatch) {
+        const extracted = { U: 0 };
+        const pairRegex = /([A-G]\*?)\s+(\d+(?:\.\d+)?)/gi;
+        let m;
+        while ((m = pairRegex.exec(boundaryMatch[1])) !== null) {
+          extracted[m[1].toUpperCase()] = parseFloat(m[2]);
+        }
+        if (Object.keys(extracted).length > 1) {
+          parsedBoundaries = { ...DEFAULT_GRADE_BOUNDARIES, ...extracted };
+        }
+      }
+
+      return {
+        filename: file.name,
+        candidate,
+        score,
+        maxScore,
+        percentage,
+        grade,
+        strengths,
+        growth,
+        boundaries: parsedBoundaries
+      };
+    }
+
+    /**
+     * Filters selected files for '*marked*.pdf', parses each one, and renders the report
+     */
+    async function processSelectedFiles(allFiles) {
+      clearLog();
+      appendLog(`Scanning ${allFiles.length} file(s)...`, 'info');
+
+      // Filter for .pdf files containing 'marked' (Unicode-normalized, case-insensitive)
+      const markedPdfs = allFiles
+        .filter((f) => {
+          const normName = f.name.normalize('NFKC').toLowerCase();
+          return normName.includes('marked') && normName.endsWith('.pdf');
+        })
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+      logCounter.textContent = `${markedPdfs.length} matching PDF${markedPdfs.length === 1 ? '' : 's'}`;
+
+      if (markedPdfs.length === 0) {
+        appendLog("No PDF files containing 'marked' in the filename were found.", 'warn');
+        showToast("No '*marked*.pdf' files found in selection.", true);
+        return;
+      }
+
+      const records = [];
+      for (const file of markedPdfs) {
+        try {
+          const parsed = await parseMarkingReportPDF(file);
+          if (parsed) {
+            records.push(parsed);
+            appendLog(`✓ ${file.name} → ${parsed.candidate} (${parsed.score}/${parsed.maxScore}, Grade ${parsed.grade})`, 'success');
+          } else {
+            appendLog(`- Skipped ${file.name} (no Examiner's Marking Report header)`, 'warn');
+          }
+        } catch (err) {
+          appendLog(`✕ Error reading ${file.name}: ${err.message}`, 'error');
+        }
+      }
+
+      if (records.length === 0) {
+        appendLog('No valid marking reports could be extracted.', 'error');
+        showToast('Could not extract any valid marking reports.', true);
+        return;
+      }
+
+      // Sort highest score to lowest score
+      records.sort((a, b) => b.score - a.score);
+      extractedRecords = records;
+
+      // Update active grade boundaries from the first PDF that contains them
+      const recordWithBoundaries = records.find((r) => r.boundaries);
+      if (recordWithBoundaries) {
+        activeGradeBoundaries = recordWithBoundaries.boundaries;
+        const summaryStr = ['A*', 'A', 'B', 'C', 'D', 'E', 'F', 'G']
+          .map((g) => `${g} ${activeGradeBoundaries[g]}%`)
+          .join(', ');
+        boundariesHint.textContent = `PDF boundaries: ${summaryStr}`;
+      } else {
+        activeGradeBoundaries = { ...DEFAULT_GRADE_BOUNDARIES };
+      }
+
+      // Re-sync percentage if a Global Grade was already chosen
+      const selectedGrade = globalGradeSelect.value;
+      if (selectedGrade && Object.prototype.hasOwnProperty.call(activeGradeBoundaries, selectedGrade)) {
+        globalPctInput.value = activeGradeBoundaries[selectedGrade];
+      }
+
+      appendLog(`Completed! Extracted ${records.length} candidate report(s).`, 'success');
+      showToast(`Loaded ${records.length} candidate marking report(s)!`);
+
+      updateGlobalBadgeAndRefresh();
+    }
+
+    /**
+     * Populates the 3-page HTML preview and renders Chart.js visualizations
+     */
+    function renderPreviewAndCharts(records) {
+      emptyPreviewState.classList.add('hidden');
+      reportPagesContainer.classList.remove('hidden');
+      downloadPdfBtn.disabled = false;
+      exportHint.textContent = `Ready to export ${records.length} candidate record(s).`;
+
+      // --- PAGE 1: Ranked Candidate Table ---
+      const tbody = document.getElementById('candidatesTableBody');
+      tbody.innerHTML = '';
+
+      records.forEach((r, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = idx % 2 === 0 ? 'bg-white' : 'bg-[#F2F4F8]';
+
+        const gradeBadgeColor =
+          r.grade === 'A*' || r.grade === 'A'
+            ? 'bg-emerald-100 text-emerald-800'
+            : r.grade === 'B' || r.grade === 'C'
+            ? 'bg-blue-100 text-blue-800'
+            : r.grade === 'D' || r.grade === 'E'
+            ? 'bg-amber-100 text-amber-800'
+            : 'bg-rose-100 text-rose-800';
+
+        tr.innerHTML = `
+          <td class="py-3 px-4 text-center font-semibold text-slate-600">${idx + 1}</td>
+          <td class="py-3 px-4 font-medium text-slate-900">${escapeHtml(r.candidate)}</td>
+          <td class="py-3 px-4 text-center text-slate-700">${r.score} / ${r.maxScore}</td>
+          <td class="py-3 px-4 text-center text-slate-700">${r.percentage}%</td>
+          <td class="py-3 px-4 text-center">
+            <span class="inline-block px-2.5 py-0.5 rounded-md font-bold text-xs ${gradeBadgeColor}">
+              ${escapeHtml(r.grade)}
+            </span>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // --- PAGE 2: Averages & Charts ---
+      const avgScore = records.reduce((sum, r) => sum + r.score, 0) / records.length;
+      const avgPct = records.reduce((sum, r) => sum + r.percentage, 0) / records.length;
+      const classAvgGrade = getGradeForPercentage(avgPct, activeGradeBoundaries);
+      const maxPossible = records[0]?.maxScore || 60;
+      const globalBenchmark = getGlobalBenchmark();
+
+      document.getElementById('avgMarkDisplay').textContent = `${avgScore.toFixed(2)} / ${maxPossible} (Grade ${classAvgGrade})`;
+      document.getElementById('avgPctDisplay').textContent = `${avgPct.toFixed(1)}%`;
+      document.getElementById('totalCandidatesDisplay').textContent = records.length;
+
+      const globalSummaryDivider = document.getElementById('globalSummaryDivider');
+      const globalSummaryContainer = document.getElementById('globalSummaryContainer');
+      const globalSummaryDisplay = document.getElementById('globalSummaryDisplay');
+
+      if (globalBenchmark) {
+        globalSummaryDivider.className = 'hidden sm:block text-slate-300';
+        globalSummaryContainer.classList.remove('hidden');
+        globalSummaryDisplay.textContent = `Grade ${globalBenchmark.grade} — ${globalBenchmark.pct}% (${globalBenchmark.score} / ${maxPossible})`;
+      } else {
+        globalSummaryDivider.classList.add('hidden');
+        globalSummaryContainer.classList.add('hidden');
+      }
+
+      renderCharts(records, avgScore, avgPct, classAvgGrade, maxPossible, globalBenchmark);
+
+      // --- PAGE 3: Deduplicated Strengths & Growth ---
+      const uniqueStrengths = [];
+      const seenS = new Set();
+      records.forEach((r) => {
+        r.strengths.forEach((item) => {
+          if (!seenS.has(item.toLowerCase())) {
+            seenS.add(item.toLowerCase());
+            uniqueStrengths.push(item);
+          }
+        });
+      });
+
+      const uniqueGrowth = [];
+      const seenG = new Set();
+      records.forEach((r) => {
+        r.growth.forEach((item) => {
+          if (!seenG.has(item.toLowerCase())) {
+            seenG.add(item.toLowerCase());
+            uniqueGrowth.push(item);
+          }
+        });
+      });
+
+      const strengthsList = document.getElementById('strengthsList');
+      strengthsList.innerHTML = uniqueStrengths.length
+        ? uniqueStrengths.map((s) => `<li>${escapeHtml(s)}</li>`).join('')
+        : '<li class="list-none text-slate-400 italic">No items recorded.</li>';
+
+      const growthList = document.getElementById('growthList');
+      growthList.innerHTML = uniqueGrowth.length
+        ? uniqueGrowth.map((g) => `<li>${escapeHtml(g)}</li>`).join('')
+        : '<li class="list-none text-slate-400 italic">No items recorded.</li>';
+    }
+
+    /**
+     * Renders Chart 1 (Grade Distribution) and Chart 2 (Candidate Scores vs. Class & Global Average Lines)
+     */
+    function renderCharts(records, avgScore, avgPct, classAvgGrade, maxPossible, globalBenchmark) {
+      if (gradeChartInstance) gradeChartInstance.destroy();
+      if (avgChartInstance) avgChartInstance.destroy();
+
+      // Custom plugin to draw crisp white background (for PDF image export) & value labels above bars
+      const whiteBgPlugin = {
+        id: 'customCanvasBackgroundColor',
+        beforeDraw: (chart) => {
+          const { ctx } = chart;
+          ctx.save();
+          ctx.globalCompositeOperation = 'destination-over';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, chart.width, chart.height);
+          ctx.restore();
+        }
+      };
+
+      const barValueLabelsPlugin = {
+        id: 'barValueLabels',
+        afterDatasetsDraw: (chart) => {
+          const { ctx } = chart;
+          ctx.save();
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.fillStyle = '#1e293b';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+
+          chart.data.datasets.forEach((dataset, datasetIndex) => {
+            if (dataset.type === 'line') return;
+            const meta = chart.getDatasetMeta(datasetIndex);
+            meta.data.forEach((bar, index) => {
+              const val = dataset.data[index];
+              if (val !== null && val !== undefined) {
+                ctx.fillText(val, bar.x, bar.y - 4);
+              }
+            });
+          });
+          ctx.restore();
+        }
+      };
+
+      // 1. Grade Distribution Chart
+      const gradeOrder = ['A*', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'U'];
+      const counts = {};
+      records.forEach((r) => {
+        counts[r.grade] = (counts[r.grade] || 0) + 1;
+      });
+      const presentGrades = gradeOrder.filter((g) => counts[g] > 0);
+      const gradeCounts = presentGrades.map((g) => counts[g]);
+
+      const ctx1 = document.getElementById('gradeDistCanvas').getContext('2d');
+      gradeChartInstance = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: presentGrades,
+          datasets: [
+            {
+              label: 'Number of Candidates',
+              data: gradeCounts,
+              backgroundColor: '#4A777A',
+              borderColor: '#1e293b',
+              borderWidth: 1,
+              maxBarThickness: 56
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            title: {
+              display: true,
+              text: 'Grade Distribution',
+              font: { size: 15, weight: 'bold', family: 'Inter' },
+              color: '#0f172a',
+              padding: { bottom: 16 }
+            },
+            legend: { display: false }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              suggestedMax: Math.max(...gradeCounts, 1) + 1,
+              ticks: { stepSize: 1, color: '#334155' },
+              title: { display: true, text: 'Number of Candidates', color: '#334155', font: { weight: '600' } },
+              grid: { color: '#e2e8f0' }
+            },
+            x: {
+              ticks: { color: '#334155', font: { weight: '600' } },
+              title: { display: true, text: 'Grade', color: '#334155', font: { weight: '600' } },
+              grid: { display: false }
+            }
+          }
+        },
+        plugins: [whiteBgPlugin, barValueLabelsPlugin]
+      });
+
+      // 2. Candidate Scores vs. Class Average (& Optional Global Average Line)
+      // Strictly keep ONLY actual students on the X-axis
+      const labels = records.map((r) => r.candidate);
+      const candidateScores = records.map((r) => r.score);
+
+      const datasets = [
+        {
+          type: 'bar',
+          label: 'Candidate Score',
+          data: candidateScores,
+          backgroundColor: '#5B9BD5',
+          borderColor: '#1e293b',
+          borderWidth: 1,
+          maxBarThickness: 56,
+          order: 3
+        },
+        {
+          type: 'line',
+          label: `Class Average: ${avgScore.toFixed(1)} (${avgPct.toFixed(1)}%, Grade ${classAvgGrade})`,
+          data: labels.map(() => Number(avgScore.toFixed(2))),
+          borderColor: '#D9534F',
+          backgroundColor: '#D9534F',
+          borderWidth: 2.5,
+          borderDash: [6, 6],
+          pointRadius: 0,
+          pointHoverRadius: 0,
+          fill: false,
+          order: 1
+        }
+      ];
+
+      if (globalBenchmark) {
+        datasets.push({
+          type: 'line',
+          label: `Global Average: ${globalBenchmark.score} (${globalBenchmark.pct}%, Grade ${globalBenchmark.grade})`,
+          data: labels.map(() => globalBenchmark.score),
+          borderColor: '#2E7D32',
+          backgroundColor: '#2E7D32',
+          borderWidth: 2.5,
+          borderDash: [3, 4],
+          pointRadius: 0,
+          pointHoverRadius: 0,
+          fill: false,
+          order: 0
+        });
+      }
+
+      const ctx2 = document.getElementById('candidateAvgCanvas').getContext('2d');
+      avgChartInstance = new Chart(ctx2, {
+        data: {
+          labels,
+          datasets
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            title: {
+              display: true,
+              text: globalBenchmark
+                ? 'Candidate Scores vs. Class Average & Global Average'
+                : 'Candidate Scores vs. Class Average',
+              font: { size: 15, weight: 'bold', family: 'Inter' },
+              color: '#0f172a',
+              padding: { bottom: 12 }
+            },
+            legend: {
+              display: true,
+              position: 'top',
+              labels: { color: '#1e293b', font: { size: 11.5, weight: '500' } }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              suggestedMax: maxPossible + 5,
+              ticks: { color: '#334155' },
+              title: { display: true, text: 'Mark', color: '#334155', font: { weight: '600' } },
+              grid: { color: '#e2e8f0' }
+            },
+            x: {
+              ticks: { color: '#334155', maxRotation: 30, minRotation: 0 },
+              title: { display: true, text: 'Candidate', color: '#334155', font: { weight: '600' } },
+              grid: { display: false }
+            }
+          }
+        },
+        plugins: [whiteBgPlugin, barValueLabelsPlugin]
+      });
+    }
+
+    /**
+     * Generates and downloads the 3-page A4 PDF using jsPDF + jsPDF-AutoTable
+     */
+    downloadPdfBtn.addEventListener('click', () => {
+      if (!extractedRecords.length) return;
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const margin = 40;
+
+      // ==================== PAGE 1: CANDIDATE RESULTS TABLE ====================
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.setTextColor(31, 56, 100); // #1F3864
+      doc.text("EXAMINER'S SUMMARY REPORT — CANDIDATE RESULTS", margin, 55);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(80, 80, 80);
+      doc.text('Sorted from highest score to lowest score.', margin, 74);
+
+      const tableRows = extractedRecords.map((r, idx) => [
+        String(idx + 1),
+        r.candidate,
+        `${r.score} / ${r.maxScore}`,
+        `${r.percentage}%`,
+        r.grade
+      ]);
+
+      doc.autoTable({
+        startY: 92,
+        margin: { left: margin, right: margin },
+        head: [['Rank', 'Candidate Name', 'Score', 'Percentage', 'Grade']],
+        body: tableRows,
+        theme: 'grid',
+        headStyles: {
+          fillColor: [47, 85, 151], // #2F5597
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          halign: 'center',
+          fontSize: 10.5,
+          cellPadding: 8
+        },
+        bodyStyles: {
+          fontSize: 10,
+          textColor: [30, 30, 30],
+          cellPadding: 7
+        },
+        alternateRowStyles: {
+          fillColor: [242, 244, 248] // #F2F4F8
+        },
+        columnStyles: {
+          0: { halign: 'center', cellWidth: 45 },
+          1: { halign: 'left' },
+          2: { halign: 'center', cellWidth: 85 },
+          3: { halign: 'center', cellWidth: 85 },
+          4: { halign: 'center', cellWidth: 65, fontStyle: 'bold' }
+        }
+      });
+
+      // ==================== PAGE 2: AVERAGES & GRAPHS ====================
+      doc.addPage();
+      const avgScore = extractedRecords.reduce((s, r) => s + r.score, 0) / extractedRecords.length;
+      const avgPct = extractedRecords.reduce((s, r) => s + r.percentage, 0) / extractedRecords.length;
+      const classAvgGrade = getGradeForPercentage(avgPct, activeGradeBoundaries);
+      const maxPossible = extractedRecords[0]?.maxScore || 60;
+      const globalBenchmark = getGlobalBenchmark();
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.setTextColor(31, 56, 100);
+      doc.text('PERFORMANCE ANALYTICS & GRADE DISTRIBUTION', margin, 55);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10.5);
+      doc.setTextColor(40, 40, 40);
+      const summaryLine = globalBenchmark
+        ? `Class Average: ${avgScore.toFixed(2)} / ${maxPossible} (${avgPct.toFixed(1)}%, Grade ${classAvgGrade})   |   Global Average: ${globalBenchmark.score} / ${maxPossible} (${globalBenchmark.pct}%, Grade ${globalBenchmark.grade})`
+        : `Class Average Mark: ${avgScore.toFixed(2)} / ${maxPossible} (Grade ${classAvgGrade})    |    Average Percentage: ${avgPct.toFixed(1)}%`;
+      doc.text(summaryLine, margin, 78);
+
+      // Capture high-res PNG data URLs from Chart.js canvases
+      const chart1Canvas = document.getElementById('gradeDistCanvas');
+      const chart2Canvas = document.getElementById('candidateAvgCanvas');
+      const chart1Img = chart1Canvas.toDataURL('image/png', 1.0);
+      const chart2Img = chart2Canvas.toDataURL('image/png', 1.0);
+
+      const contentWidth = pageWidth - margin * 2;
+      const chart1Height = Math.min(260, (chart1Canvas.height / chart1Canvas.width) * contentWidth);
+      const chart2Height = Math.min(280, (chart2Canvas.height / chart2Canvas.width) * contentWidth);
+
+      doc.addImage(chart1Img, 'PNG', margin, 102, contentWidth, chart1Height);
+      doc.addImage(chart2Img, 'PNG', margin, 102 + chart1Height + 28, contentWidth, chart2Height);
+
+      // ==================== PAGE 3: STRENGTHS & GROWTH ====================
+      doc.addPage();
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(16);
+      doc.setTextColor(31, 56, 100);
+      doc.text('CONSOLIDATED FEEDBACK SUMMARY', margin, 55);
+
+      // Deduplicate strengths and growth items (case-insensitive)
+      const uniqueStrengths = [];
+      const seenS = new Set();
+      extractedRecords.forEach((r) => {
+        r.strengths.forEach((item) => {
+          if (!seenS.has(item.toLowerCase())) {
+            seenS.add(item.toLowerCase());
+            uniqueStrengths.push(item);
+          }
+        });
+      });
+
+      const uniqueGrowth = [];
+      const seenG = new Set();
+      extractedRecords.forEach((r) => {
+        r.growth.forEach((item) => {
+          if (!seenG.has(item.toLowerCase())) {
+            seenG.add(item.toLowerCase());
+            uniqueGrowth.push(item);
+          }
+        });
+      });
+
+      let cursorY = 90;
+
+      // Areas of Strength Section
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.setTextColor(47, 85, 151); // #2F5597
+      doc.text('Areas of Strength', margin, cursorY);
+      cursorY += 20;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10.5);
+      doc.setTextColor(40, 40, 40);
+
+      if (uniqueStrengths.length > 0) {
+        uniqueStrengths.forEach((item) => {
+          const wrapped = doc.splitTextToSize(`•  ${item}`, contentWidth - 15);
+          if (cursorY + wrapped.length * 15 > 780) {
+            doc.addPage();
+            cursorY = 55;
+          }
+          doc.text(wrapped, margin + 12, cursorY);
+          cursorY += wrapped.length * 15 + 4;
+        });
+      } else {
+        doc.text('No items recorded.', margin + 12, cursorY);
+        cursorY += 20;
+      }
+
+      cursorY += 18;
+
+      // Areas for Growth Section
+      if (cursorY > 740) {
+        doc.addPage();
+        cursorY = 55;
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.setTextColor(47, 85, 151);
+      doc.text('Areas for Growth', margin, cursorY);
+      cursorY += 20;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10.5);
+      doc.setTextColor(40, 40, 40);
+
+      if (uniqueGrowth.length > 0) {
+        uniqueGrowth.forEach((item) => {
+          const wrapped = doc.splitTextToSize(`•  ${item}`, contentWidth - 15);
+          if (cursorY + wrapped.length * 15 > 780) {
+            doc.addPage();
+            cursorY = 55;
+          }
+          doc.text(wrapped, margin + 12, cursorY);
+          cursorY += wrapped.length * 15 + 4;
+        });
+      } else {
+        doc.text('No items recorded.', margin + 12, cursorY);
+      }
+
+      // Format filename and trigger browser download
+      let filename = reportNameInput.value.trim() || 'Summary_Marking_Report';
+      if (!filename.toLowerCase().endsWith('.pdf')) {
+        filename += '.pdf';
+      }
+
+      doc.save(filename);
+      showToast(`Downloaded '${filename}'!`);
+    });
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
