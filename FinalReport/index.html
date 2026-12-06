@@ -536,20 +536,62 @@
       background: #ffffff;
     }
 
-    .descriptor-header {
+    .descriptor-header-bar {
       background-color: var(--bis-navy);
       color: #ffffff;
       font-size: 0.78rem;
       font-weight: 700;
-      padding: 5px 10px;
+      padding: 4px 8px 4px 10px;
       letter-spacing: 0.3px;
       border-bottom: 2px solid var(--bis-gold);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
-    .descriptor-header[contenteditable="true"]:hover,
-    .descriptor-header[contenteditable="true"]:focus {
+    .descriptor-title-text {
+      flex: 1;
+      min-width: 150px;
+      padding: 1px 4px;
+    }
+
+    .descriptor-title-text[contenteditable="true"]:hover,
+    .descriptor-title-text[contenteditable="true"]:focus {
       background-color: #1e3a8a;
       color: #ffffff;
+      box-shadow: 0 0 0 1px var(--bis-gold);
+    }
+
+    .desc-table-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .desc-ctrl-btn {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 4px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 2px 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .desc-ctrl-btn:hover:not(:disabled) {
+      background: var(--bis-gold);
+      color: var(--bis-navy);
+      border-color: var(--bis-gold);
+    }
+
+    .desc-ctrl-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
     }
 
     .effort-desc-table {
@@ -561,9 +603,14 @@
     .effort-desc-table td {
       padding: 4.5px 9px;
       border-bottom: 1px solid #e2e8f0;
+      border-right: 1px solid #e2e8f0;
       color: #1e293b;
       line-height: 1.38;
       vertical-align: top;
+    }
+
+    .effort-desc-table td:last-child {
+      border-right: none;
     }
 
     .effort-desc-table tr:last-child td {
@@ -575,7 +622,7 @@
     }
 
     .effort-desc-table td:first-child {
-      width: 34px;
+      width: 44px;
       text-align: center;
       font-weight: 700;
       color: var(--bis-navy);
@@ -610,6 +657,11 @@
       color: #334155;
       background-color: #f8fafc;
       line-height: 1.4;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .attainment-desc-table tr:last-child td.note-cell {
+      border-bottom: none;
     }
 
     /* Grades Summary Table */
@@ -961,9 +1013,9 @@
   <div class="header-banner">
     <div>
       <h1>Student Assessment &amp; Term Report Generator</h1>
-      <p>Edit grades, general comments, subject names, and teacher full names—then export a working <strong>.xlsx</strong> matrix to re-import anytime, or generate student PDFs.</p>
+      <p>Edit grade descriptors (add/remove rows &amp; columns globally), grades, general comments, and teacher/subject names—then export a working <strong>.xlsx</strong> matrix or PDFs.</p>
     </div>
-    <span class="badge">100% Client-Side &bull; Two-Way Excel Matrix Sync</span>
+    <span class="badge">100% Client-Side &bull; Global Descriptor &amp; Matrix Sync</span>
   </div>
 
   <div class="grid-layout">
@@ -974,7 +1026,7 @@
       <div class="form-group">
         <label for="excelInput">Import Matrix Spreadsheet (.xlsx / .xls)</label>
         <input type="file" id="excelInput" accept=".xlsx,.xls" />
-        <span class="hint">Supports original matrix.xlsx as well as any working matrix exported from this app (preserving General Comments &amp; renamed subjects/teachers).</span>
+        <span class="hint">Supports original matrix.xlsx as well as any working matrix exported from this app (preserving General Comments, custom descriptors, and renamed subjects/teachers).</span>
       </div>
 
       <div class="form-group" style="display: flex; flex-direction: column; gap: 8px;">
@@ -984,7 +1036,7 @@
         <button type="button" class="btn btn-secondary" id="openDirectoryBtn" disabled>
           Edit All Subject &amp; Teacher Full Names
         </button>
-        <span class="hint">Exported .xlsx saves all edits, General Comments, and subject/teacher names in the exact matrix format so you can re-upload it later.</span>
+        <span class="hint">Exported .xlsx saves all edits, General Comments, custom Grade Descriptors, and subject/teacher names for future re-import.</span>
       </div>
 
       <div class="form-group">
@@ -1100,7 +1152,7 @@ info@bis.edu.rs</textarea>
         <div class="stats-pills">
           <span class="pill" id="totalCountPill">0 Students Loaded</span>
           <span class="pill empty-pill" id="emptyCountPill">0 Empty Reports</span>
-          <span class="pill edit-pill">Comments start on Page 2 in PDF</span>
+          <span class="pill edit-pill">Descriptor edits apply to all students</span>
         </div>
         <div class="nav-controls">
           <button type="button" class="btn btn-secondary btn-sm" id="prevStudentBtn" disabled>&larr; Prev</button>
@@ -1141,49 +1193,37 @@ info@bis.edu.rs</textarea>
               </div>
             </div>
 
-            <!-- Editable Grade Descriptors Section BEFORE Academic Overview -->
+            <!-- Globally Shared, Fully Editable Grade Descriptors Section BEFORE Academic Overview -->
             <div class="descriptors-wrapper" id="previewDescriptorsSection">
+              <!-- Effort Table -->
               <div class="descriptor-card">
-                <div class="descriptor-header" id="effortDescTitle" contenteditable="true">Grade Descriptors Effort</div>
+                <div class="descriptor-header-bar">
+                  <div class="descriptor-title-text" id="effortDescTitle" contenteditable="true">Grade Descriptors Effort</div>
+                  <div class="desc-table-controls" title="Changes apply globally to all student documents">
+                    <button type="button" class="desc-ctrl-btn" id="effortAddRowBtn">+ Row</button>
+                    <button type="button" class="desc-ctrl-btn" id="effortDelRowBtn">- Row</button>
+                    <button type="button" class="desc-ctrl-btn" id="effortAddColBtn">+ Col</button>
+                    <button type="button" class="desc-ctrl-btn" id="effortDelColBtn">- Col</button>
+                  </div>
+                </div>
                 <table class="effort-desc-table" id="effortDescTable">
-                  <tbody>
-                    <tr>
-                      <td contenteditable="true">1</td>
-                      <td contenteditable="true"><strong>OUTSTANDING EFFORT</strong> - consistent effort to give your best; excellent behaviour.</td>
-                    </tr>
-                    <tr>
-                      <td contenteditable="true">2</td>
-                      <td contenteditable="true"><strong>GOOD EFFORT</strong> - effort and behaviour are mainly good; work is always completed and handed in on time; there is room to work towards the effort grade 1.</td>
-                    </tr>
-                    <tr>
-                      <td contenteditable="true">3</td>
-                      <td contenteditable="true"><strong>REQUIRES IMPROVEMENT EFFORT</strong> - there are times when effort and behaviour could be better; work is always completed and handed in on time but could have been done better; there is room to work towards a higher effort grade.</td>
-                    </tr>
-                    <tr>
-                      <td contenteditable="true">4</td>
-                      <td contenteditable="true"><strong>UNSATISFACTORY EFFORT</strong> - work and behaviour are below the standards we accept.</td>
-                    </tr>
-                  </tbody>
+                  <tbody id="effortDescTbody"></tbody>
                 </table>
               </div>
 
+              <!-- Attainment Table -->
               <div class="descriptor-card">
-                <div class="descriptor-header" id="attainmentDescTitle" contenteditable="true">Grade Descriptors Attainment</div>
+                <div class="descriptor-header-bar">
+                  <div class="descriptor-title-text" id="attainmentDescTitle" contenteditable="true">Grade Descriptors Attainment</div>
+                  <div class="desc-table-controls" title="Changes apply globally to all student documents">
+                    <button type="button" class="desc-ctrl-btn" id="attAddColBtn">+ Grade Col</button>
+                    <button type="button" class="desc-ctrl-btn" id="attDelColBtn">- Grade Col</button>
+                    <button type="button" class="desc-ctrl-btn" id="attAddRowBtn">+ Note Row</button>
+                    <button type="button" class="desc-ctrl-btn" id="attDelRowBtn">- Note Row</button>
+                  </div>
+                </div>
                 <table class="attainment-desc-table" id="attainmentDescTable">
-                  <tbody>
-                    <tr id="attainmentGradesRow">
-                      <td class="grade-cell" contenteditable="true">A*</td>
-                      <td class="grade-cell" contenteditable="true">A</td>
-                      <td class="grade-cell" contenteditable="true">B</td>
-                      <td class="grade-cell" contenteditable="true">C</td>
-                      <td class="grade-cell" contenteditable="true">D</td>
-                      <td class="grade-cell" contenteditable="true">E</td>
-                      <td class="grade-cell" contenteditable="true">Abs</td>
-                    </tr>
-                    <tr>
-                      <td class="note-cell" colspan="7" id="attainmentNoteCell" contenteditable="true">Secondary school attainment grades are based on Cambridge IGCSE, AS and A Level descriptors. An E grade is E or below, based on Cambridge criteria.</td>
-                    </tr>
-                  </tbody>
+                  <tbody id="attainmentDescTbody"></tbody>
                 </table>
               </div>
             </div>
@@ -1304,16 +1344,32 @@ info@bis.edu.rs</textarea>
     'WCN': 'World Cultures & Nations'
   };
 
+  // Global Shared State for Grade Descriptors (Applies to ALL students and persists in exported Excel)
+  let descriptorsState = {
+    effortTitle: 'Grade Descriptors Effort',
+    effortRows: [
+      ['1', 'OUTSTANDING EFFORT - consistent effort to give your best; excellent behaviour.'],
+      ['2', 'GOOD EFFORT - effort and behaviour are mainly good; work is always completed and handed in on time; there is room to work towards the effort grade 1.'],
+      ['3', 'REQUIRES IMPROVEMENT EFFORT - there are times when effort and behaviour could be better; work is always completed and handed in on time but could have been done better; there is room to work towards a higher effort grade.'],
+      ['4', 'UNSATISFACTORY EFFORT - work and behaviour are below the standards we accept.']
+    ],
+    attainmentTitle: 'Grade Descriptors Attainment',
+    attainmentGrades: ['A*', 'A', 'B', 'C', 'D', 'E', 'Abs'],
+    attainmentNotes: [
+      'Secondary school attainment grades are based on Cambridge IGCSE, AS and A Level descriptors. An E grade is E or below, based on Cambridge criteria.'
+    ]
+  };
+
   // Application State
   let parsedStudents = [];
   let matrixSchema = {
-    subjectBlocks: [], // ordered list of { subjectCode, teacherCode } from original sheet
-    tutorBlocks: [],   // ordered list of { tutorForm, teacherCode } from original sheet
+    subjectBlocks: [],
+    tutorBlocks: [],
     sourceFileName: 'matrix.xlsx'
   };
   let currentIndex = 0;
-  let subjectNameMap = {};   // subjectCode -> displayName
-  let teacherNameMap = {};   // teacherCode -> displayName
+  let subjectNameMap = {};
+  let teacherNameMap = {};
   let logoDataUrl = null;
   let logoDimensions = { width: 0, height: 0 };
   let signatureDataUrl = null;
@@ -1372,6 +1428,21 @@ info@bis.edu.rs</textarea>
   const previewStudentYear = document.getElementById('previewStudentYear');
   const previewStudentForm = document.getElementById('previewStudentForm');
   const previewDescriptorsSection = document.getElementById('previewDescriptorsSection');
+
+  const effortDescTitle = document.getElementById('effortDescTitle');
+  const effortDescTbody = document.getElementById('effortDescTbody');
+  const effortAddRowBtn = document.getElementById('effortAddRowBtn');
+  const effortDelRowBtn = document.getElementById('effortDelRowBtn');
+  const effortAddColBtn = document.getElementById('effortAddColBtn');
+  const effortDelColBtn = document.getElementById('effortDelColBtn');
+
+  const attainmentDescTitle = document.getElementById('attainmentDescTitle');
+  const attainmentDescTbody = document.getElementById('attainmentDescTbody');
+  const attAddColBtn = document.getElementById('attAddColBtn');
+  const attDelColBtn = document.getElementById('attDelColBtn');
+  const attAddRowBtn = document.getElementById('attAddRowBtn');
+  const attDelRowBtn = document.getElementById('attDelRowBtn');
+
   const previewTableBody = document.getElementById('previewTableBody');
   const previewCommentsContainer = document.getElementById('previewCommentsContainer');
   const previewSignatureSection = document.getElementById('previewSignatureSection');
@@ -1396,6 +1467,156 @@ info@bis.edu.rs</textarea>
     }
     return String(code || '').trim();
   }
+
+  /**
+   * Render & Bind Global Grade Descriptors Tables (Effort & Attainment)
+   */
+  function renderDescriptorsTables() {
+    // 1. Effort Table
+    effortDescTitle.textContent = descriptorsState.effortTitle;
+    effortDescTbody.innerHTML = '';
+
+    const effRowsCount = descriptorsState.effortRows.length;
+    const effColsCount = effRowsCount > 0 ? descriptorsState.effortRows[0].length : 2;
+    effortDelRowBtn.disabled = effRowsCount <= 1;
+    effortDelColBtn.disabled = effColsCount <= 1;
+
+    descriptorsState.effortRows.forEach((rowArr, rIdx) => {
+      const tr = document.createElement('tr');
+      rowArr.forEach((cellVal, cIdx) => {
+        const td = document.createElement('td');
+        td.contentEditable = 'true';
+        td.textContent = cellVal;
+        td.addEventListener('input', () => {
+          descriptorsState.effortRows[rIdx][cIdx] = td.innerText;
+        });
+        td.addEventListener('blur', () => {
+          const cleaned = td.innerText.trim();
+          descriptorsState.effortRows[rIdx][cIdx] = cleaned;
+          td.textContent = cleaned;
+        });
+        tr.appendChild(td);
+      });
+      effortDescTbody.appendChild(tr);
+    });
+
+    // 2. Attainment Table
+    attainmentDescTitle.textContent = descriptorsState.attainmentTitle;
+    attainmentDescTbody.innerHTML = '';
+
+    const gradeColsCount = descriptorsState.attainmentGrades.length;
+    const noteRowsCount = descriptorsState.attainmentNotes.length;
+    attDelColBtn.disabled = gradeColsCount <= 1;
+    attDelRowBtn.disabled = noteRowsCount <= 0;
+
+    // Row 0: Grade cells (A*, A, B, C, D, E, Abs...)
+    const gradeTr = document.createElement('tr');
+    descriptorsState.attainmentGrades.forEach((gVal, gIdx) => {
+      const td = document.createElement('td');
+      td.className = 'grade-cell';
+      td.contentEditable = 'true';
+      td.textContent = gVal;
+      td.addEventListener('input', () => {
+        descriptorsState.attainmentGrades[gIdx] = td.innerText;
+      });
+      td.addEventListener('blur', () => {
+        const cleaned = td.innerText.trim();
+        descriptorsState.attainmentGrades[gIdx] = cleaned;
+        td.textContent = cleaned;
+      });
+      gradeTr.appendChild(td);
+    });
+    attainmentDescTbody.appendChild(gradeTr);
+
+    // Note rows spanning all grade columns
+    descriptorsState.attainmentNotes.forEach((noteVal, nIdx) => {
+      const noteTr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.className = 'note-cell';
+      td.colSpan = Math.max(gradeColsCount, 1);
+      td.contentEditable = 'true';
+      td.textContent = noteVal;
+      td.addEventListener('input', () => {
+        descriptorsState.attainmentNotes[nIdx] = td.innerText;
+      });
+      td.addEventListener('blur', () => {
+        const cleaned = td.innerText.trim();
+        descriptorsState.attainmentNotes[nIdx] = cleaned;
+        td.textContent = cleaned;
+      });
+      noteTr.appendChild(td);
+      attainmentDescTbody.appendChild(noteTr);
+    });
+  }
+
+  // Descriptor Title Listeners
+  effortDescTitle.addEventListener('input', () => {
+    descriptorsState.effortTitle = effortDescTitle.innerText;
+  });
+  attainmentDescTitle.addEventListener('input', () => {
+    descriptorsState.attainmentTitle = attainmentDescTitle.innerText;
+  });
+
+  // Effort Table Row/Col Buttons
+  effortAddRowBtn.addEventListener('click', () => {
+    const colCount = descriptorsState.effortRows[0]?.length || 2;
+    const nextNum = String(descriptorsState.effortRows.length + 1);
+    const newRow = new Array(colCount).fill('New descriptor');
+    newRow[0] = nextNum;
+    descriptorsState.effortRows.push(newRow);
+    renderDescriptorsTables();
+  });
+
+  effortDelRowBtn.addEventListener('click', () => {
+    if (descriptorsState.effortRows.length > 1) {
+      descriptorsState.effortRows.pop();
+      renderDescriptorsTables();
+    }
+  });
+
+  effortAddColBtn.addEventListener('click', () => {
+    descriptorsState.effortRows.forEach(row => {
+      row.push('Additional column');
+    });
+    renderDescriptorsTables();
+  });
+
+  effortDelColBtn.addEventListener('click', () => {
+    if ((descriptorsState.effortRows[0]?.length || 0) > 1) {
+      descriptorsState.effortRows.forEach(row => {
+        row.pop();
+      });
+      renderDescriptorsTables();
+    }
+  });
+
+  // Attainment Table Col/Row Buttons
+  attAddColBtn.addEventListener('click', () => {
+    descriptorsState.attainmentGrades.push('New');
+    renderDescriptorsTables();
+  });
+
+  attDelColBtn.addEventListener('click', () => {
+    if (descriptorsState.attainmentGrades.length > 1) {
+      descriptorsState.attainmentGrades.pop();
+      renderDescriptorsTables();
+    }
+  });
+
+  attAddRowBtn.addEventListener('click', () => {
+    descriptorsState.attainmentNotes.push('Additional attainment descriptor note.');
+    renderDescriptorsTables();
+  });
+
+  attDelRowBtn.addEventListener('click', () => {
+    if (descriptorsState.attainmentNotes.length > 0) {
+      descriptorsState.attainmentNotes.pop();
+      renderDescriptorsTables();
+    }
+  });
+
+  // Initialize Descriptors on page load
+  renderDescriptorsTables();
 
   // Toggle Grade Descriptors visibility
   includeDescriptorsCheck.addEventListener('change', () => {
@@ -1675,7 +1896,7 @@ info@bis.edu.rs</textarea>
     previewSignatureSection.style.display = 'none';
   }
 
-  // Handle Excel Upload (supports both original 6-column blocks AND exported 7-column blocks with General Comment)
+  // Handle Excel Upload
   excelInput.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -1702,6 +1923,7 @@ info@bis.edu.rs</textarea>
           return;
         }
 
+        renderDescriptorsTables();
         populateStudentDropdown();
         updateCounts();
         currentIndex = 0;
@@ -1743,17 +1965,21 @@ info@bis.edu.rs</textarea>
     matrixSchema.subjectBlocks = [];
     matrixSchema.tutorBlocks = [];
 
-    // Check if workbook has a saved "Mappings & Settings" sheet from a previous export
+    // Restore saved mappings, settings & custom Grade Descriptors if present in workbook
     const savedSubjectDisplayByPair = {};
     if (workbook && workbook.SheetNames.includes('Mappings & Settings')) {
       const metaSheet = workbook.Sheets['Mappings & Settings'];
       const metaRows = XLSX.utils.sheet_to_json(metaSheet, { header: 1, defval: null });
+      const loadedEffortRows = [];
+      const loadedAttNotes = [];
+
       for (let i = 1; i < metaRows.length; i++) {
         const mr = metaRows[i] || [];
         const kind = String(mr[0] || '').trim();
         const code = String(mr[1] || '').trim();
         const display = String(mr[2] || '').trim();
         const extra = String(mr[3] || '').trim();
+
         if (kind === 'SUBJECT' && code && display) {
           subjectNameMap[code] = display;
         } else if (kind === 'TEACHER' && code && display) {
@@ -1766,7 +1992,26 @@ info@bis.edu.rs</textarea>
         } else if (kind === 'SUBTITLE' && display) {
           subtitleInput.value = display;
           previewSubtitle.textContent = display;
+        } else if (kind === 'DESC_EFFORT_TITLE' && display) {
+          descriptorsState.effortTitle = display;
+        } else if (kind === 'DESC_EFFORT_ROW') {
+          const cells = mr.slice(1).filter(v => v !== null && v !== undefined).map(v => String(v));
+          if (cells.length > 0) loadedEffortRows.push(cells);
+        } else if (kind === 'DESC_ATT_TITLE' && display) {
+          descriptorsState.attainmentTitle = display;
+        } else if (kind === 'DESC_ATT_GRADES') {
+          const grades = mr.slice(1).filter(v => v !== null && v !== undefined && String(v).trim() !== '').map(v => String(v).trim());
+          if (grades.length > 0) descriptorsState.attainmentGrades = grades;
+        } else if (kind === 'DESC_ATT_NOTE' && display) {
+          loadedAttNotes.push(display);
         }
+      }
+
+      if (loadedEffortRows.length > 0) {
+        descriptorsState.effortRows = loadedEffortRows;
+      }
+      if (loadedAttNotes.length > 0) {
+        descriptorsState.attainmentNotes = loadedAttNotes;
       }
     }
 
@@ -1818,7 +2063,6 @@ info@bis.edu.rs</textarea>
           teacherNameMap[tCode] = tCode;
         }
 
-        // Detect whether this block has a "General Comment" column (7-col exported format vs 6-col original format)
         const col4Head = (colMeta[c + 4]?.subHead || '').toLowerCase();
         const hasGeneralCol = col4Head === 'general comment';
 
@@ -1958,7 +2202,6 @@ info@bis.edu.rs</textarea>
   function exportWorkingExcelMatrix() {
     if (parsedStudents.length === 0) return;
 
-    // Collect ordered list of unique (subjectCode, teacherCode) blocks
     const orderedSubjectBlocks = [];
     const seenSubjPair = new Set();
 
@@ -1980,7 +2223,6 @@ info@bis.edu.rs</textarea>
       });
     });
 
-    // Collect ordered list of unique (tutorForm, teacherCode) blocks
     const orderedTutorBlocks = [];
     const seenTutorPair = new Set();
 
@@ -2003,7 +2245,6 @@ info@bis.edu.rs</textarea>
       });
     });
 
-    // Build 4-row matrix header matching original matrix.xlsx structure
     const row0 = ['Student Info', null, null];
     const row1 = [null, null, null];
     const row2 = [null, null, null];
@@ -2015,11 +2256,9 @@ info@bis.edu.rs</textarea>
 
     let colPtr = 3;
 
-    // Subject blocks (7 columns each: Attainment Grade, Overall Effort, Behaviour, Attendance, General Comment, Subject Report, Target Comment)
     if (orderedSubjectBlocks.length > 0) {
       const subjSectionStart = colPtr;
       orderedSubjectBlocks.forEach(blk => {
-        // Resolve current display subject name for this (subjectCode, teacherCode) pair
         let displaySubj = subjectNameMap[blk.subjectCode] || blk.subjectCode;
         for (const st of parsedStudents) {
           const match = st.subjects.find(s => s.subjectCode === blk.subjectCode && s.teacherCode === blk.teacherCode);
@@ -2050,7 +2289,6 @@ info@bis.edu.rs</textarea>
       merges.push({ s: { r: 0, c: subjSectionStart }, e: { r: 0, c: colPtr - 1 } });
     }
 
-    // Form Tutor blocks (2 columns each: Form Tutor Comment, Form Tutor Target Comment)
     if (orderedTutorBlocks.length > 0) {
       const tutorSectionStart = colPtr;
       orderedTutorBlocks.forEach(tblk => {
@@ -2070,7 +2308,6 @@ info@bis.edu.rs</textarea>
 
     const aoa = [row0, row1, row2, row3];
 
-    // Populate one row per student
     parsedStudents.forEach(st => {
       const r = [
         st.name || '',
@@ -2117,7 +2354,6 @@ info@bis.edu.rs</textarea>
     const ws = XLSX.utils.aoa_to_sheet(aoa);
     ws['!merges'] = merges;
 
-    // Set sensible column widths
     const cols = [{ wch: 24 }, { wch: 10 }, { wch: 10 }];
     for (let i = 3; i < colPtr; i++) {
       const head = String(row3[i] || '');
@@ -2131,12 +2367,24 @@ info@bis.edu.rs</textarea>
 
     XLSX.utils.book_append_sheet(wb, ws, 'Assessment Matrix');
 
-    // Second sheet: Mappings & Settings so renamed subjects/teachers and report headings persist on re-import
+    // Second sheet: Mappings & Settings + Custom Grade Descriptors
     const metaAoa = [
-      ['Type', 'Code', 'Display Name', 'Extra'],
+      ['Type', 'Code / Col 1', 'Display Name / Col 2', 'Extra / Col 3'],
       ['TITLE', '', reportTitleInput.value.trim(), ''],
-      ['SUBTITLE', '', subtitleInput.value.trim(), '']
+      ['SUBTITLE', '', subtitleInput.value.trim(), ''],
+      ['DESC_EFFORT_TITLE', '', descriptorsState.effortTitle, '']
     ];
+
+    descriptorsState.effortRows.forEach(erow => {
+      metaAoa.push(['DESC_EFFORT_ROW', ...erow]);
+    });
+
+    metaAoa.push(['DESC_ATT_TITLE', '', descriptorsState.attainmentTitle, '']);
+    metaAoa.push(['DESC_ATT_GRADES', ...descriptorsState.attainmentGrades]);
+    descriptorsState.attainmentNotes.forEach(note => {
+      metaAoa.push(['DESC_ATT_NOTE', '', note, '']);
+    });
+
     Object.keys(subjectNameMap).sort().forEach(code => {
       metaAoa.push(['SUBJECT', code, subjectNameMap[code], '']);
     });
@@ -2154,13 +2402,13 @@ info@bis.edu.rs</textarea>
     });
 
     const metaWs = XLSX.utils.aoa_to_sheet(metaAoa);
-    metaWs['!cols'] = [{ wch: 16 }, { wch: 16 }, { wch: 34 }, { wch: 16 }];
+    metaWs['!cols'] = [{ wch: 22 }, { wch: 18 }, { wch: 44 }, { wch: 24 }];
     XLSX.utils.book_append_sheet(wb, metaWs, 'Mappings & Settings');
 
     const baseFileName = (matrixSchema.sourceFileName || 'matrix.xlsx').replace(/\.xlsx?$/i, '');
     const outFileName = `${baseFileName}_working.xlsx`;
     XLSX.writeFile(wb, outFileName);
-    showAlert(`Exported "${outFileName}". You can edit it in Excel or import it directly back here as your next matrix.`, 'success');
+    showAlert(`Exported "${outFileName}" including all student edits, custom descriptors, and renamed subjects/teachers.`, 'success');
   }
 
   exportExcelBtn.addEventListener('click', exportWorkingExcelMatrix);
@@ -2523,37 +2771,8 @@ info@bis.edu.rs</textarea>
     }
   });
 
-  function getEditedDescriptors() {
-    const effortTitle = document.getElementById('effortDescTitle').innerText.trim() || 'Grade Descriptors Effort';
-    const effortRows = [];
-    document.querySelectorAll('#effortDescTable tbody tr').forEach(tr => {
-      const cells = tr.querySelectorAll('td');
-      if (cells.length >= 2) {
-        effortRows.push([
-          cells[0].innerText.trim(),
-          cells[1].innerText.trim()
-        ]);
-      }
-    });
-
-    const attainmentTitle = document.getElementById('attainmentDescTitle').innerText.trim() || 'Grade Descriptors Attainment';
-    const attainmentGrades = [];
-    document.querySelectorAll('#attainmentGradesRow td').forEach(td => {
-      attainmentGrades.push(td.innerText.trim());
-    });
-    const attainmentNote = document.getElementById('attainmentNoteCell').innerText.trim();
-
-    return {
-      effortTitle,
-      effortRows,
-      attainmentTitle,
-      attainmentGrades,
-      attainmentNote
-    };
-  }
-
   /**
-   * Builds a multi-page A4 PDF report for a single student:
+   * Builds a multi-page A4 PDF report for a single student using the shared global descriptorsState:
    * Page 1: Logo, Title, Student Details, Grade Descriptors, Academic Overview
    * Page 2+: Subject & Form Tutor Comments (always starting on the next page) + Right-aligned Signature
    */
@@ -2652,15 +2871,24 @@ info@bis.edu.rs</textarea>
 
     cursorY += 18;
 
-    // 4. Editable Grade Descriptors Section BEFORE Academic Overview
+    // 4. Shared Global Grade Descriptors Section BEFORE Academic Overview
     if (includeDescriptorsCheck.checked) {
-      const desc = getEditedDescriptors();
+      const effortCols = Math.max(descriptorsState.effortRows[0]?.length || 2, 1);
+      const effortColStyles = {
+        0: {
+          cellWidth: 12,
+          halign: 'center',
+          fontStyle: 'bold',
+          fillColor: [238, 242, 255],
+          textColor: bisNavy
+        }
+      };
 
       doc.autoTable({
         startY: cursorY,
         margin: { left: marginLeft, right: marginRight, bottom: footerReserve },
-        head: [[{ content: desc.effortTitle, colSpan: 2 }]],
-        body: desc.effortRows,
+        head: [[{ content: descriptorsState.effortTitle || 'Grade Descriptors Effort', colSpan: effortCols }]],
+        body: descriptorsState.effortRows,
         theme: 'grid',
         headStyles: {
           fillColor: bisNavy,
@@ -2679,51 +2907,44 @@ info@bis.edu.rs</textarea>
         alternateRowStyles: {
           fillColor: [248, 250, 252]
         },
-        columnStyles: {
-          0: {
-            cellWidth: 11,
-            halign: 'center',
-            fontStyle: 'bold',
-            fillColor: [238, 242, 255],
-            textColor: bisNavy
-          },
-          1: {
-            halign: 'left',
-            cellWidth: 'auto'
-          }
-        }
+        columnStyles: effortColStyles
       });
 
       cursorY = doc.lastAutoTable.finalY + 3.5;
 
-      const colCount = Math.max(desc.attainmentGrades.length, 1);
+      const attColCount = Math.max(descriptorsState.attainmentGrades.length, 1);
+      const attBody = [
+        descriptorsState.attainmentGrades.map(g => ({
+          content: g,
+          styles: {
+            halign: 'center',
+            fontStyle: 'bold',
+            fillColor: [238, 242, 255],
+            textColor: bisNavy
+          }
+        }))
+      ];
+
+      descriptorsState.attainmentNotes.forEach(note => {
+        attBody.push([
+          {
+            content: note,
+            colSpan: attColCount,
+            styles: {
+              halign: 'left',
+              fillColor: [248, 250, 252],
+              textColor: [51, 65, 85],
+              fontSize: 7.3
+            }
+          }
+        ]);
+      });
+
       doc.autoTable({
         startY: cursorY,
         margin: { left: marginLeft, right: marginRight, bottom: footerReserve },
-        head: [[{ content: desc.attainmentTitle, colSpan: colCount }]],
-        body: [
-          desc.attainmentGrades.map(g => ({
-            content: g,
-            styles: {
-              halign: 'center',
-              fontStyle: 'bold',
-              fillColor: [238, 242, 255],
-              textColor: bisNavy
-            }
-          })),
-          [
-            {
-              content: desc.attainmentNote,
-              colSpan: colCount,
-              styles: {
-                halign: 'left',
-                fillColor: [248, 250, 252],
-                textColor: [51, 65, 85],
-                fontSize: 7.3
-              }
-            }
-          ]
-        ],
+        head: [[{ content: descriptorsState.attainmentTitle || 'Grade Descriptors Attainment', colSpan: attColCount }]],
+        body: attBody,
         theme: 'grid',
         headStyles: {
           fillColor: bisNavy,
@@ -2851,12 +3072,10 @@ info@bis.edu.rs</textarea>
 
       ensureSpace(totalCardH + 3);
 
-      // Card outer border
       doc.setDrawColor(203, 213, 225);
       doc.setLineWidth(0.35);
       doc.roundedRect(marginLeft, cursorY, contentWidth, totalCardH, 1.5, 1.5, 'S');
 
-      // Card Header bar
       doc.setFillColor(238, 242, 255);
       doc.rect(marginLeft, cursorY, contentWidth, headerH, 'F');
       doc.setFont('helvetica', 'bold');
@@ -2872,7 +3091,6 @@ info@bis.edu.rs</textarea>
 
       let innerY = cursorY + headerH + 3.5;
 
-      // Per-subject General Comment box BEFORE Subject Report & Target Comment
       if (showGenBox) {
         const genBoxH = genLines.length * 4.0 + 6.5;
         doc.setFillColor(248, 250, 252);
@@ -2895,7 +3113,6 @@ info@bis.edu.rs</textarea>
         innerY += 1;
       }
 
-      // Subject Report label + text
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       doc.setTextColor(...bisNavy);
@@ -2908,7 +3125,6 @@ info@bis.edu.rs</textarea>
       doc.text(repLines, marginLeft + 3.5, innerY);
       innerY += repLines.length * 4.0 + 2;
 
-      // Target box
       const tgtBoxH = tgtLines.length * 4.0 + 6.5;
       doc.setFillColor(255, 251, 235);
       doc.rect(marginLeft + 3.5, innerY - 1.5, contentWidth - 7, tgtBoxH, 'F');
