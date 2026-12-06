@@ -1,0 +1,3104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Term / Assessment Report Generator</title>
+  <!-- SheetJS for reading & exporting matrix.xlsx -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- jsPDF & jsPDF-AutoTable for crisp vector PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <!-- JSZip as a fallback if the browser doesn't support File System Access API -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <style>
+    :root {
+      --bis-navy: #142864;
+      --bis-navy-light: #1e3a8a;
+      --bis-gold: #f5c400;
+      --bg-page: #f3f5f9;
+      --card-bg: #ffffff;
+      --border-color: #d8dee9;
+      --text-main: #1f2937;
+      --text-muted: #5a6577;
+      --success: #0f766e;
+      --warning: #b45309;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding: 24px 18px;
+    }
+
+    .app-container {
+      max-width: 1380px;
+      margin: 0 auto;
+    }
+
+    .header-banner {
+      background: linear-gradient(135deg, var(--bis-navy) 0%, #0d1b45 100%);
+      color: #ffffff;
+      padding: 22px 28px;
+      border-radius: 12px;
+      border-bottom: 5px solid var(--bis-gold);
+      box-shadow: 0 6px 20px rgba(20, 40, 100, 0.15);
+      margin-bottom: 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .header-banner h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .header-banner p {
+      font-size: 0.9rem;
+      color: #d1d9ec;
+      margin-top: 4px;
+    }
+
+    .badge {
+      background-color: rgba(245, 196, 0, 0.18);
+      color: var(--bis-gold);
+      border: 1px solid rgba(245, 196, 0, 0.5);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .grid-layout {
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 1060px) {
+      .grid-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+
+    .card h2 {
+      font-size: 1.02rem;
+      color: var(--bis-navy);
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid #eef1f6;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      background-color: var(--bis-navy);
+      color: #fff;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: 600;
+      font-size: 0.86rem;
+      margin-bottom: 4px;
+      color: var(--text-main);
+    }
+
+    .form-group .hint {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    input[type="text"],
+    input[type="file"],
+    textarea,
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-family: inherit;
+      background-color: #f8fafc;
+      transition: border-color 0.2s;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 70px;
+      line-height: 1.4;
+    }
+
+    input[type="text"]:focus,
+    input[type="file"]:focus,
+    textarea:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--bis-navy);
+      background-color: #fff;
+    }
+
+    .footer-editor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .footer-editor-grid.single-col {
+      grid-template-columns: 1fr;
+    }
+
+    .logo-preview-box {
+      margin-top: 8px;
+      padding: 8px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      background: #fafafa;
+      text-align: center;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .logo-preview-box img {
+      max-height: 46px;
+      max-width: 100%;
+      object-fit: contain;
+    }
+
+    .logo-preview-box span {
+      font-size: 0.79rem;
+      color: var(--text-muted);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+
+    .checkbox-row input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--bis-navy);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-sm {
+      width: auto;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+    }
+
+    .btn-xs {
+      width: auto;
+      padding: 4px 8px;
+      font-size: 0.75rem;
+    }
+
+    .btn-secondary {
+      background-color: #eef2ff;
+      color: var(--bis-navy);
+      border: 1px solid #c7d2fe;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background-color: #e0e7ff;
+    }
+
+    .btn-secondary:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-excel {
+      background-color: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #6ee7b7;
+    }
+
+    .btn-excel:hover:not(:disabled) {
+      background-color: #d1fae5;
+    }
+
+    .btn-excel:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--bis-navy);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(20, 40, 100, 0.2);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--bis-navy-light);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:disabled {
+      background-color: #94a3b8;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .folder-status {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      background-color: #f1f5f9;
+      color: var(--text-muted);
+      word-break: break-all;
+    }
+
+    .folder-status.selected {
+      background-color: #ecfdf5;
+      color: var(--success);
+      border: 1px solid #a7f3d0;
+      font-weight: 600;
+    }
+
+    .progress-wrapper {
+      margin-top: 12px;
+      display: none;
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 10px;
+      background-color: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--bis-navy), #2563eb);
+      transition: width 0.2s ease;
+    }
+
+    .progress-text {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 5px;
+      text-align: center;
+    }
+
+    .alert-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      display: none;
+    }
+
+    .alert-box.success {
+      background-color: #ecfdf5;
+      border: 1px solid #6ee7b7;
+      color: #065f46;
+      display: block;
+    }
+
+    .alert-box.error {
+      background-color: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+      display: block;
+    }
+
+    /* Right Panel: Toolbar & Live Editable A4 Preview */
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .stats-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .pill {
+      background: #f1f5f9;
+      padding: 5px 11px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--bis-navy);
+    }
+
+    .pill.empty-pill {
+      background: #fef3c7;
+      color: var(--warning);
+    }
+
+    .pill.edit-pill {
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .nav-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .nav-controls select {
+      min-width: 220px;
+      background: #fff;
+    }
+
+    .preview-stage {
+      background: #cbd5e1;
+      padding: 22px;
+      border-radius: 10px;
+      display: flex;
+      justify-content: center;
+      overflow-x: auto;
+    }
+
+    .a4-sheet {
+      width: 210mm;
+      min-height: 297mm;
+      background: #ffffff;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+      padding: 15mm 16mm 14mm 16mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    /* Editable highlight on hover/focus */
+    [contenteditable="true"] {
+      outline: none;
+      border-radius: 3px;
+      transition: background-color 0.15s, box-shadow 0.15s;
+      cursor: text;
+    }
+
+    [contenteditable="true"]:hover {
+      background-color: rgba(245, 196, 0, 0.16);
+      box-shadow: 0 0 0 1px rgba(20, 40, 100, 0.3);
+    }
+
+    [contenteditable="true"]:focus {
+      background-color: #fffbeb;
+      box-shadow: 0 0 0 1.5px var(--bis-navy);
+    }
+
+    .sheet-header img {
+      max-height: 56px;
+      max-width: 100%;
+      object-fit: contain;
+      margin-bottom: 10px;
+    }
+
+    .sheet-header .placeholder-logo {
+      height: 48px;
+      border: 1px dashed #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+      font-size: 0.84rem;
+      margin-bottom: 10px;
+    }
+
+    .title-block {
+      border-top: 2.5px solid var(--bis-navy);
+      border-bottom: 1.5px solid var(--bis-gold);
+      padding: 8px 0;
+      margin-bottom: 14px;
+    }
+
+    .title-block h3 {
+      color: var(--bis-navy);
+      font-size: 1.38rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .title-block .subtitle {
+      color: #3b5998;
+      font-size: 0.96rem;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    /* Student Metadata Grid */
+    .student-meta-grid {
+      display: grid;
+      grid-template-columns: 2.2fr 0.8fr 0.9fr;
+      gap: 10px;
+      background-color: #f8fafc;
+      border-left: 4px solid var(--bis-navy);
+      border-top: 1px solid #e2e8f0;
+      border-right: 1px solid #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 9px 12px;
+      margin-bottom: 14px;
+    }
+
+    .meta-item .label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #64748b;
+      font-weight: 700;
+    }
+
+    .meta-item .val {
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-top: 1px;
+    }
+
+    /* Editable Grade Descriptors Tables (Before Academic Overview) */
+    .descriptors-wrapper {
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .descriptor-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .descriptor-header {
+      background-color: var(--bis-navy);
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      letter-spacing: 0.3px;
+      border-bottom: 2px solid var(--bis-gold);
+    }
+
+    .descriptor-header[contenteditable="true"]:hover,
+    .descriptor-header[contenteditable="true"]:focus {
+      background-color: #1e3a8a;
+      color: #ffffff;
+    }
+
+    .effort-desc-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.75rem;
+    }
+
+    .effort-desc-table td {
+      padding: 4.5px 9px;
+      border-bottom: 1px solid #e2e8f0;
+      color: #1e293b;
+      line-height: 1.38;
+      vertical-align: top;
+    }
+
+    .effort-desc-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .effort-desc-table tr:nth-child(even) td {
+      background-color: #f8fafc;
+    }
+
+    .effort-desc-table td:first-child {
+      width: 34px;
+      text-align: center;
+      font-weight: 700;
+      color: var(--bis-navy);
+      background-color: #eef2ff;
+      border-right: 1px solid #cbd5e1;
+    }
+
+    .attainment-desc-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 0.77rem;
+    }
+
+    .attainment-desc-table td.grade-cell {
+      text-align: center;
+      font-weight: 700;
+      color: var(--bis-navy);
+      background-color: #eef2ff;
+      padding: 5px 4px;
+      border-right: 1px solid #cbd5e1;
+      border-bottom: 1px solid #cbd5e1;
+    }
+
+    .attainment-desc-table td.grade-cell:last-child {
+      border-right: none;
+    }
+
+    .attainment-desc-table td.note-cell {
+      padding: 6px 10px;
+      font-size: 0.74rem;
+      color: #334155;
+      background-color: #f8fafc;
+      line-height: 1.4;
+    }
+
+    /* Grades Summary Table */
+    .section-heading {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--bis-navy);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin: 12px 0 7px 0;
+      padding-bottom: 3px;
+      border-bottom: 1.5px solid var(--bis-navy);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .page-break-badge {
+      font-size: 0.68rem;
+      font-weight: 600;
+      background: #eef2ff;
+      color: var(--bis-navy);
+      border: 1px solid #c7d2fe;
+      padding: 2px 8px;
+      border-radius: 12px;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .page-break-divider {
+      margin: 18px 0 8px 0;
+      border-top: 2px dashed #94a3b8;
+      position: relative;
+      text-align: center;
+    }
+
+    .page-break-divider span {
+      position: relative;
+      top: -10px;
+      background: #ffffff;
+      padding: 0 10px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .grades-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+      font-size: 0.82rem;
+    }
+
+    .grades-table th {
+      background-color: var(--bis-navy);
+      color: #ffffff;
+      text-align: center;
+      padding: 7px 6px;
+      font-weight: 600;
+      font-size: 0.78rem;
+    }
+
+    .grades-table th:first-child,
+    .grades-table td:first-child {
+      text-align: left;
+      padding-left: 10px;
+    }
+
+    .grades-table td {
+      padding: 6px 6px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: center;
+      color: #1e293b;
+    }
+
+    .grades-table tr:nth-child(even) td {
+      background-color: #f8fafc;
+    }
+
+    .empty-row td {
+      color: #94a3b8;
+      font-style: italic;
+      text-align: center !important;
+      padding: 14px;
+    }
+
+    /* Subject & Form Tutor Comment Cards */
+    .comment-card {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      margin-bottom: 11px;
+      overflow: hidden;
+      page-break-inside: avoid;
+    }
+
+    .comment-card-header {
+      background-color: #eef2ff;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .comment-card-subj {
+      font-weight: 700;
+      font-size: 0.86rem;
+      color: var(--bis-navy);
+    }
+
+    .comment-card-metrics {
+      font-size: 0.75rem;
+      color: #334155;
+      font-weight: 600;
+    }
+
+    .comment-card-body {
+      padding: 8px 10px;
+      font-size: 0.82rem;
+      color: #1e293b;
+      line-height: 1.45;
+    }
+
+    .comment-label {
+      font-weight: 700;
+      color: var(--bis-navy);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .sync-tag {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: #0369a1;
+      background: #e0f2fe;
+      padding: 1px 6px;
+      border-radius: 8px;
+      text-transform: none;
+    }
+
+    /* Per-Subject General Comment Box inside the Subject Card */
+    .subj-general-box {
+      background-color: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-left: 3px solid var(--bis-navy);
+      padding: 5px 8px;
+      border-radius: 0 4px 4px 0;
+      margin-bottom: 8px;
+    }
+
+    .subj-general-text {
+      white-space: pre-wrap;
+      padding: 2px 4px;
+      min-height: 20px;
+    }
+
+    .comment-text {
+      white-space: pre-wrap;
+      margin-bottom: 7px;
+      padding: 2px 4px;
+    }
+
+    .target-box {
+      background-color: #fffbeb;
+      border-left: 3px solid var(--bis-gold);
+      padding: 5px 8px;
+      border-radius: 0 4px 4px 0;
+    }
+
+    .target-text {
+      white-space: pre-wrap;
+      padding: 2px 4px;
+    }
+
+    /* Right-aligned Signature Section at the end of report */
+    .signature-section {
+      margin-top: 18px;
+      display: flex;
+      justify-content: flex-end;
+      page-break-inside: avoid;
+    }
+
+    .signature-block {
+      text-align: right;
+      min-width: 180px;
+      max-width: 260px;
+    }
+
+    .signature-block img {
+      max-height: 58px;
+      max-width: 220px;
+      object-fit: contain;
+      display: block;
+      margin-left: auto;
+      margin-bottom: 4px;
+    }
+
+    .signature-line {
+      border-top: 1px solid #64748b;
+      padding-top: 4px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--bis-navy);
+      text-align: right;
+    }
+
+    .sheet-footer {
+      border-top: 1.5px solid var(--bis-navy);
+      padding-top: 10px;
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      font-size: 0.78rem;
+      color: #334155;
+      line-height: 1.4;
+      white-space: pre-line;
+    }
+
+    .sheet-footer.centered-mode {
+      justify-content: center;
+      text-align: center;
+    }
+
+    .sheet-footer .footer-col {
+      flex: 1;
+    }
+
+    .sheet-footer .footer-left {
+      text-align: left;
+    }
+
+    .sheet-footer .footer-right {
+      text-align: right;
+    }
+
+    .sheet-footer .footer-center {
+      text-align: center;
+    }
+
+    /* Modal for Global Subject & Teacher Name Directory */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 20px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #ffffff;
+      border-radius: 12px;
+      max-width: 780px;
+      width: 100%;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      background: var(--bis-navy);
+      color: #ffffff;
+      padding: 15px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 3px solid var(--bis-gold);
+    }
+
+    .modal-header h3 {
+      font-size: 1.05rem;
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 680px) {
+      .modal-body {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .dir-col h4 {
+      font-size: 0.9rem;
+      color: var(--bis-navy);
+      margin-bottom: 8px;
+      padding-bottom: 4px;
+      border-bottom: 1.5px solid #e2e8f0;
+    }
+
+    .dir-row {
+      display: grid;
+      grid-template-columns: 95px 1fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 7px;
+      font-size: 0.82rem;
+    }
+
+    .dir-code {
+      font-weight: 700;
+      color: var(--bis-navy);
+      background: #eef2ff;
+      padding: 5px 8px;
+      border-radius: 6px;
+      text-align: center;
+      font-size: 0.78rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .modal-footer {
+      padding: 12px 20px;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-container">
+  <div class="header-banner">
+    <div>
+      <h1>Student Assessment &amp; Term Report Generator</h1>
+      <p>Edit grades, general comments, subject names, and teacher full names—then export a working <strong>.xlsx</strong> matrix to re-import anytime, or generate student PDFs.</p>
+    </div>
+    <span class="badge">100% Client-Side &bull; Two-Way Excel Matrix Sync</span>
+  </div>
+
+  <div class="grid-layout">
+    <!-- Left Controls Panel -->
+    <div class="card">
+      <h2><span class="step-num">1</span> Matrix Spreadsheet &amp; Files</h2>
+
+      <div class="form-group">
+        <label for="excelInput">Import Matrix Spreadsheet (.xlsx / .xls)</label>
+        <input type="file" id="excelInput" accept=".xlsx,.xls" />
+        <span class="hint">Supports original matrix.xlsx as well as any working matrix exported from this app (preserving General Comments &amp; renamed subjects/teachers).</span>
+      </div>
+
+      <div class="form-group" style="display: flex; flex-direction: column; gap: 8px;">
+        <button type="button" class="btn btn-excel" id="exportExcelBtn" disabled>
+          Export Working Excel (.xlsx) for Next Matrix
+        </button>
+        <button type="button" class="btn btn-secondary" id="openDirectoryBtn" disabled>
+          Edit All Subject &amp; Teacher Full Names
+        </button>
+        <span class="hint">Exported .xlsx saves all edits, General Comments, and subject/teacher names in the exact matrix format so you can re-upload it later.</span>
+      </div>
+
+      <div class="form-group">
+        <label for="logoInput">Upload School Logo (PNG / JPG)</label>
+        <input type="file" id="logoInput" accept="image/png,image/jpeg,image/webp" />
+        <div class="logo-preview-box" id="logoPreviewBox">
+          <span>No logo uploaded yet</span>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="signatureInput">Upload Signature Image (Optional - PNG / JPG)</label>
+        <input type="file" id="signatureInput" accept="image/png,image/jpeg,image/webp" />
+        <div class="logo-preview-box" id="signaturePreviewBox">
+          <span>No signature uploaded (optional)</span>
+        </div>
+        <div style="margin-top: 6px;">
+          <input type="text" id="signatureLabelInput" value="Principal / Head of School" placeholder="Signature caption (optional, e.g. Head of Secondary)" />
+        </div>
+        <span class="hint">When uploaded, appears aligned to the right at the end of each PDF.</span>
+      </div>
+
+      <div class="form-group">
+        <label for="reportTitleInput">Report Title</label>
+        <input type="text" id="reportTitleInput" value="End of Term Assessment Report" placeholder="e.g. End of Term Report" />
+      </div>
+
+      <div class="form-group">
+        <label for="subtitleInput">Term / Academic Year Subtitle</label>
+        <input type="text" id="subtitleInput" value="Academic Year 2025/2026" placeholder="e.g. Term 1 — 2025/2026" />
+      </div>
+
+      <h2><span class="step-num">2</span> Footer Layout &amp; Content</h2>
+
+      <div class="form-group">
+        <label for="footerLayoutSelect">Footer Layout</label>
+        <select id="footerLayoutSelect">
+          <option value="split" selected>2 Sections (Left &amp; Right)</option>
+          <option value="center">Middle (Centered Single Block)</option>
+        </select>
+
+        <div class="footer-editor-grid" id="footerSplitContainer">
+          <div>
+            <label for="footerLeftInput" style="font-size:0.78rem; color:#475569; margin-top:6px;">Left Section</label>
+            <textarea id="footerLeftInput">Upper Secondary School Campus
+Neznanog Junaka 36
+11040, Belgrade
+Serbia</textarea>
+          </div>
+          <div>
+            <label for="footerRightInput" style="font-size:0.78rem; color:#475569; margin-top:6px;">Right Section</label>
+            <textarea id="footerRightInput">+381 11 30 66 096
++381 65 30 66 097
++381 65 30 66 098
+info@bis.edu.rs</textarea>
+          </div>
+        </div>
+
+        <div class="footer-editor-grid single-col" id="footerCenterContainer" style="display: none;">
+          <div>
+            <label for="footerCenterInput" style="font-size:0.78rem; color:#475569; margin-top:6px;">Middle (Centered) Footer Text</label>
+            <textarea id="footerCenterInput" style="min-height: 100px;">Upper Secondary School Campus
+Neznanog Junaka 36, 11040, Belgrade, Serbia
++381 11 30 66 096 | +381 65 30 66 097 | +381 65 30 66 098
+info@bis.edu.rs</textarea>
+          </div>
+        </div>
+      </div>
+
+      <h2><span class="step-num">3</span> Export Options &amp; Folder</h2>
+
+      <div class="form-group">
+        <label class="checkbox-row">
+          <input type="checkbox" id="includeDescriptorsCheck" checked />
+          <span>Include Grade Descriptors section before Academic Overview</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="includeEmptyCheck" checked />
+          <span>Generate reports for students with no records</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="includeEmptyGeneralCheck" checked />
+          <span>Show per-subject General Comment box even if left as "/"</span>
+        </label>
+      </div>
+
+      <div class="form-group">
+        <button type="button" class="btn btn-secondary" id="selectFolderBtn">
+          Choose Output Folder
+        </button>
+        <div class="folder-status" id="folderStatus">
+          No folder selected (will prompt on export or download as ZIP)
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary" id="generateBtn" disabled>
+        Generate All Student PDFs
+      </button>
+
+      <div class="progress-wrapper" id="progressWrapper">
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progressBarFill"></div>
+        </div>
+        <div class="progress-text" id="progressText">Preparing...</div>
+      </div>
+
+      <div class="alert-box" id="statusAlert"></div>
+    </div>
+
+    <!-- Right Preview Panel -->
+    <div class="card">
+      <div class="toolbar">
+        <div class="stats-pills">
+          <span class="pill" id="totalCountPill">0 Students Loaded</span>
+          <span class="pill empty-pill" id="emptyCountPill">0 Empty Reports</span>
+          <span class="pill edit-pill">Comments start on Page 2 in PDF</span>
+        </div>
+        <div class="nav-controls">
+          <button type="button" class="btn btn-secondary btn-sm" id="prevStudentBtn" disabled>&larr; Prev</button>
+          <select id="studentPreviewSelect" disabled>
+            <option value="">-- Upload matrix.xlsx to preview --</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" id="nextStudentBtn" disabled>Next &rarr;</button>
+          <button type="button" class="btn btn-excel btn-sm" id="exportExcelTopBtn" disabled>Export .xlsx</button>
+          <button type="button" class="btn btn-primary btn-sm" id="exportSingleBtn" disabled>Export Current PDF</button>
+        </div>
+      </div>
+
+      <div class="preview-stage">
+        <div class="a4-sheet" id="a4Preview">
+          <div>
+            <div class="sheet-header" id="previewHeader">
+              <div class="placeholder-logo">School Logo will appear here</div>
+            </div>
+
+            <div class="title-block">
+              <h3 id="previewReportTitle" contenteditable="true">End of Term Assessment Report</h3>
+              <div class="subtitle" id="previewSubtitle" contenteditable="true">Academic Year 2025/2026</div>
+            </div>
+
+            <!-- Student Info Box -->
+            <div class="student-meta-grid">
+              <div class="meta-item">
+                <div class="label">Student Name</div>
+                <div class="val" id="previewStudentName" contenteditable="true">Student Name</div>
+              </div>
+              <div class="meta-item">
+                <div class="label">Year Group</div>
+                <div class="val" id="previewStudentYear" contenteditable="true">/</div>
+              </div>
+              <div class="meta-item">
+                <div class="label">Form</div>
+                <div class="val" id="previewStudentForm" contenteditable="true">/</div>
+              </div>
+            </div>
+
+            <!-- Editable Grade Descriptors Section BEFORE Academic Overview -->
+            <div class="descriptors-wrapper" id="previewDescriptorsSection">
+              <div class="descriptor-card">
+                <div class="descriptor-header" id="effortDescTitle" contenteditable="true">Grade Descriptors Effort</div>
+                <table class="effort-desc-table" id="effortDescTable">
+                  <tbody>
+                    <tr>
+                      <td contenteditable="true">1</td>
+                      <td contenteditable="true"><strong>OUTSTANDING EFFORT</strong> - consistent effort to give your best; excellent behaviour.</td>
+                    </tr>
+                    <tr>
+                      <td contenteditable="true">2</td>
+                      <td contenteditable="true"><strong>GOOD EFFORT</strong> - effort and behaviour are mainly good; work is always completed and handed in on time; there is room to work towards the effort grade 1.</td>
+                    </tr>
+                    <tr>
+                      <td contenteditable="true">3</td>
+                      <td contenteditable="true"><strong>REQUIRES IMPROVEMENT EFFORT</strong> - there are times when effort and behaviour could be better; work is always completed and handed in on time but could have been done better; there is room to work towards a higher effort grade.</td>
+                    </tr>
+                    <tr>
+                      <td contenteditable="true">4</td>
+                      <td contenteditable="true"><strong>UNSATISFACTORY EFFORT</strong> - work and behaviour are below the standards we accept.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="descriptor-card">
+                <div class="descriptor-header" id="attainmentDescTitle" contenteditable="true">Grade Descriptors Attainment</div>
+                <table class="attainment-desc-table" id="attainmentDescTable">
+                  <tbody>
+                    <tr id="attainmentGradesRow">
+                      <td class="grade-cell" contenteditable="true">A*</td>
+                      <td class="grade-cell" contenteditable="true">A</td>
+                      <td class="grade-cell" contenteditable="true">B</td>
+                      <td class="grade-cell" contenteditable="true">C</td>
+                      <td class="grade-cell" contenteditable="true">D</td>
+                      <td class="grade-cell" contenteditable="true">E</td>
+                      <td class="grade-cell" contenteditable="true">Abs</td>
+                    </tr>
+                    <tr>
+                      <td class="note-cell" colspan="7" id="attainmentNoteCell" contenteditable="true">Secondary school attainment grades are based on Cambridge IGCSE, AS and A Level descriptors. An E grade is E or below, based on Cambridge criteria.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Grades Overview Table -->
+            <div class="section-heading"><span>Academic Overview</span></div>
+            <table class="grades-table">
+              <thead>
+                <tr>
+                  <th>Subject (Teacher)</th>
+                  <th>Attainment Grade</th>
+                  <th>Overall Effort</th>
+                  <th>Behaviour</th>
+                  <th>Attendance &amp; Punctuality</th>
+                </tr>
+              </thead>
+              <tbody id="previewTableBody">
+                <tr class="empty-row">
+                  <td colspan="5">Upload matrix.xlsx to load student grades and comments.</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <!-- Visual Page Break Indicator in Preview -->
+            <div class="page-break-divider">
+              <span>PDF Page Break &mdash; Starts on Next Page</span>
+            </div>
+
+            <!-- Subject & Form Tutor Detailed Comments (with General Comment inside each subject box) -->
+            <div class="section-heading">
+              <span>Subject &amp; Form Tutor Comments</span>
+              <span class="page-break-badge">Always starts on Page 2 in PDF</span>
+            </div>
+            <div id="previewCommentsContainer">
+              <div style="color:#94a3b8; font-style:italic; font-size:0.84rem; padding:8px 0;">
+                Subject reports (with General Comment, Subject Report, and Target Comment) and form tutor comments will appear here.
+              </div>
+            </div>
+
+            <!-- Optional Right-Aligned Signature Section at the end of report -->
+            <div class="signature-section" id="previewSignatureSection" style="display: none;">
+              <div class="signature-block">
+                <img id="previewSignatureImg" src="" alt="Signature" />
+                <div class="signature-line" id="previewSignatureLabel" contenteditable="true">Principal / Head of School</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sheet-footer" id="previewFooter">
+            <div class="footer-col footer-left" id="previewFooterLeft"></div>
+            <div class="footer-col footer-right" id="previewFooterRight"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal for Bulk Editing Subject & Teacher Full Names -->
+<div class="modal-backdrop" id="directoryModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>Edit Subject &amp; Teacher Names Globally</h3>
+      <button type="button" class="btn btn-secondary btn-xs" id="closeDirTopBtn">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="dir-col">
+        <h4>Subject Codes &rarr; Full Names</h4>
+        <div id="subjectDirList"></div>
+      </div>
+      <div class="dir-col">
+        <h4>Teacher Codes &rarr; Full Names</h4>
+        <div id="teacherDirList"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-secondary btn-sm" id="cancelDirBtn">Cancel</button>
+      <button type="button" class="btn btn-primary btn-sm" id="saveDirBtn">Apply to All Students</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Default mapping from subject abbreviations in matrix.xlsx to full names
+  const DEFAULT_SUBJECT_NAMES = {
+    'AMG': 'Applied Mathematics',
+    'AMH': 'American History',
+    'ART': 'Art & Design',
+    'BIO': 'Biology',
+    'BUS': 'Business',
+    'CHE': 'Chemistry',
+    'COM': 'Computing',
+    'CPL': 'Computer Literacy',
+    'CSCI': 'Computer Science',
+    'ECO': 'Economics',
+    'ENG': 'English',
+    'ENN': 'English Literature',
+    'EP': 'English Phonics / Practice',
+    'ESL': 'English as a Second Language',
+    'FRE': 'French',
+    'GEO': 'Geography',
+    'GER': 'German',
+    'GP': 'Global Perspectives',
+    'GYM CLASS': 'Physical Education',
+    'HIS': 'History',
+    'ICT': 'Information & Communication Technology',
+    'MAT': 'Mathematics',
+    'MNEB': 'Montenegrin / Serbian Language',
+    'MUS': 'Music',
+    'PFI': 'Personal Finance',
+    'PHY': 'Physics',
+    'PSHE': 'PSHE',
+    'PSY': 'Psychology',
+    'SCI': 'Science',
+    'SOC': 'Sociology',
+    'SPA': 'Spanish',
+    'SS': 'Social Studies',
+    'WCN': 'World Cultures & Nations'
+  };
+
+  // Application State
+  let parsedStudents = [];
+  let matrixSchema = {
+    subjectBlocks: [], // ordered list of { subjectCode, teacherCode } from original sheet
+    tutorBlocks: [],   // ordered list of { tutorForm, teacherCode } from original sheet
+    sourceFileName: 'matrix.xlsx'
+  };
+  let currentIndex = 0;
+  let subjectNameMap = {};   // subjectCode -> displayName
+  let teacherNameMap = {};   // teacherCode -> displayName
+  let logoDataUrl = null;
+  let logoDimensions = { width: 0, height: 0 };
+  let signatureDataUrl = null;
+  let signatureDimensions = { width: 0, height: 0 };
+  let selectedDirHandle = null;
+
+  // DOM References
+  const excelInput = document.getElementById('excelInput');
+  const exportExcelBtn = document.getElementById('exportExcelBtn');
+  const exportExcelTopBtn = document.getElementById('exportExcelTopBtn');
+  const openDirectoryBtn = document.getElementById('openDirectoryBtn');
+  const directoryModal = document.getElementById('directoryModal');
+  const subjectDirList = document.getElementById('subjectDirList');
+  const teacherDirList = document.getElementById('teacherDirList');
+  const closeDirTopBtn = document.getElementById('closeDirTopBtn');
+  const cancelDirBtn = document.getElementById('cancelDirBtn');
+  const saveDirBtn = document.getElementById('saveDirBtn');
+
+  const logoInput = document.getElementById('logoInput');
+  const logoPreviewBox = document.getElementById('logoPreviewBox');
+  const signatureInput = document.getElementById('signatureInput');
+  const signaturePreviewBox = document.getElementById('signaturePreviewBox');
+  const signatureLabelInput = document.getElementById('signatureLabelInput');
+  const reportTitleInput = document.getElementById('reportTitleInput');
+  const subtitleInput = document.getElementById('subtitleInput');
+
+  const footerLayoutSelect = document.getElementById('footerLayoutSelect');
+  const footerSplitContainer = document.getElementById('footerSplitContainer');
+  const footerCenterContainer = document.getElementById('footerCenterContainer');
+  const footerLeftInput = document.getElementById('footerLeftInput');
+  const footerRightInput = document.getElementById('footerRightInput');
+  const footerCenterInput = document.getElementById('footerCenterInput');
+
+  const includeDescriptorsCheck = document.getElementById('includeDescriptorsCheck');
+  const includeEmptyCheck = document.getElementById('includeEmptyCheck');
+  const includeEmptyGeneralCheck = document.getElementById('includeEmptyGeneralCheck');
+  const selectFolderBtn = document.getElementById('selectFolderBtn');
+  const folderStatus = document.getElementById('folderStatus');
+  const generateBtn = document.getElementById('generateBtn');
+  const exportSingleBtn = document.getElementById('exportSingleBtn');
+  const progressWrapper = document.getElementById('progressWrapper');
+  const progressBarFill = document.getElementById('progressBarFill');
+  const progressText = document.getElementById('progressText');
+  const statusAlert = document.getElementById('statusAlert');
+
+  const totalCountPill = document.getElementById('totalCountPill');
+  const emptyCountPill = document.getElementById('emptyCountPill');
+  const studentPreviewSelect = document.getElementById('studentPreviewSelect');
+  const prevStudentBtn = document.getElementById('prevStudentBtn');
+  const nextStudentBtn = document.getElementById('nextStudentBtn');
+
+  const previewHeader = document.getElementById('previewHeader');
+  const previewReportTitle = document.getElementById('previewReportTitle');
+  const previewSubtitle = document.getElementById('previewSubtitle');
+  const previewStudentName = document.getElementById('previewStudentName');
+  const previewStudentYear = document.getElementById('previewStudentYear');
+  const previewStudentForm = document.getElementById('previewStudentForm');
+  const previewDescriptorsSection = document.getElementById('previewDescriptorsSection');
+  const previewTableBody = document.getElementById('previewTableBody');
+  const previewCommentsContainer = document.getElementById('previewCommentsContainer');
+  const previewSignatureSection = document.getElementById('previewSignatureSection');
+  const previewSignatureImg = document.getElementById('previewSignatureImg');
+  const previewSignatureLabel = document.getElementById('previewSignatureLabel');
+  const previewFooter = document.getElementById('previewFooter');
+
+  // Helper: normalize empty / dash / nan values to "/"
+  function cleanVal(val) {
+    if (val === null || val === undefined) return '/';
+    const s = String(val).trim();
+    if (s === '' || s === '-' || s.toLowerCase() === 'nan' || s.toLowerCase() === 'none') {
+      return '/';
+    }
+    return s;
+  }
+
+  function resolveInitialSubjectName(code) {
+    const upper = String(code || '').trim().toUpperCase();
+    if (DEFAULT_SUBJECT_NAMES[upper]) {
+      return DEFAULT_SUBJECT_NAMES[upper];
+    }
+    return String(code || '').trim();
+  }
+
+  // Toggle Grade Descriptors visibility
+  includeDescriptorsCheck.addEventListener('change', () => {
+    previewDescriptorsSection.style.display = includeDescriptorsCheck.checked ? 'flex' : 'none';
+  });
+
+  // Sync Headings
+  reportTitleInput.addEventListener('input', () => {
+    previewReportTitle.textContent = reportTitleInput.value.trim() || 'End of Term Assessment Report';
+  });
+  previewReportTitle.addEventListener('input', () => {
+    reportTitleInput.value = previewReportTitle.textContent.trim();
+  });
+
+  subtitleInput.addEventListener('input', () => {
+    const val = subtitleInput.value.trim();
+    previewSubtitle.textContent = val;
+    previewSubtitle.style.display = val ? 'block' : 'none';
+  });
+  previewSubtitle.addEventListener('input', () => {
+    subtitleInput.value = previewSubtitle.textContent.trim();
+  });
+
+  // Sync Signature Label
+  signatureLabelInput.addEventListener('input', () => {
+    const val = signatureLabelInput.value.trim();
+    previewSignatureLabel.textContent = val;
+    previewSignatureLabel.style.display = val ? 'block' : 'none';
+  });
+  previewSignatureLabel.addEventListener('input', () => {
+    signatureLabelInput.value = previewSignatureLabel.textContent.trim();
+  });
+
+  // Sync Footer
+  function syncFooterPreview() {
+    const mode = footerLayoutSelect.value;
+    if (mode === 'split') {
+      footerSplitContainer.style.display = 'grid';
+      footerCenterContainer.style.display = 'none';
+      previewFooter.classList.remove('centered-mode');
+      previewFooter.innerHTML = `
+        <div class="footer-col footer-left" contenteditable="true" id="previewFooterLeft">${escapeHtml(footerLeftInput.value)}</div>
+        <div class="footer-col footer-right" contenteditable="true" id="previewFooterRight">${escapeHtml(footerRightInput.value)}</div>
+      `;
+      document.getElementById('previewFooterLeft').addEventListener('input', (e) => {
+        footerLeftInput.value = e.target.innerText;
+      });
+      document.getElementById('previewFooterRight').addEventListener('input', (e) => {
+        footerRightInput.value = e.target.innerText;
+      });
+    } else {
+      footerSplitContainer.style.display = 'none';
+      footerCenterContainer.style.display = 'grid';
+      previewFooter.classList.add('centered-mode');
+      previewFooter.innerHTML = `
+        <div class="footer-col footer-center" contenteditable="true" id="previewFooterCenter">${escapeHtml(footerCenterInput.value)}</div>
+      `;
+      document.getElementById('previewFooterCenter').addEventListener('input', (e) => {
+        footerCenterInput.value = e.target.innerText;
+      });
+    }
+  }
+
+  footerLayoutSelect.addEventListener('change', syncFooterPreview);
+  footerLeftInput.addEventListener('input', syncFooterPreview);
+  footerRightInput.addEventListener('input', syncFooterPreview);
+  footerCenterInput.addEventListener('input', syncFooterPreview);
+  syncFooterPreview();
+
+  includeEmptyCheck.addEventListener('change', updateCounts);
+  includeEmptyGeneralCheck.addEventListener('change', () => {
+    if (parsedStudents[currentIndex]) {
+      renderCommentsSection(parsedStudents[currentIndex]);
+    }
+  });
+
+  // Sync editable student metadata back to state
+  previewStudentName.addEventListener('input', () => {
+    if (!parsedStudents[currentIndex]) return;
+    parsedStudents[currentIndex].name = cleanVal(previewStudentName.innerText);
+    const opt = studentPreviewSelect.options[currentIndex];
+    if (opt) {
+      const st = parsedStudents[currentIndex];
+      const tag = st.subjects.length === 0 && st.tutorReports.length === 0 ? ' [Empty]' : ` (${st.subjects.length} subj)`;
+      opt.textContent = `${st.name}${tag}`;
+    }
+  });
+
+  previewStudentYear.addEventListener('input', () => {
+    if (parsedStudents[currentIndex]) {
+      parsedStudents[currentIndex].year = cleanVal(previewStudentYear.innerText);
+    }
+  });
+
+  previewStudentForm.addEventListener('input', () => {
+    if (parsedStudents[currentIndex]) {
+      parsedStudents[currentIndex].form = cleanVal(previewStudentForm.innerText);
+    }
+  });
+
+  /**
+   * GLOBAL PROPAGATION HELPERS:
+   * 1) Propagate General Comment to all students in the SAME Form who have the SAME teacher & subject.
+   */
+  function propagateGeneralComment(sourceStudent, subjectItem, newComment) {
+    const targetForm = (sourceStudent.form || '').trim().toLowerCase();
+    const targetTeacherCode = subjectItem.teacherCode;
+    const targetSubjectCode = subjectItem.subjectCode;
+
+    if (!targetForm || targetForm === '/') {
+      subjectItem.generalComment = newComment;
+      return 1;
+    }
+
+    let updatedCount = 0;
+    parsedStudents.forEach(st => {
+      const stForm = (st.form || '').trim().toLowerCase();
+      if (stForm === targetForm) {
+        st.subjects.forEach(s => {
+          if (s.teacherCode === targetTeacherCode && s.subjectCode === targetSubjectCode) {
+            s.generalComment = newComment;
+            updatedCount++;
+          }
+        });
+      }
+    });
+    return updatedCount;
+  }
+
+  /**
+   * 2) Propagate Subject Name change everywhere that the SAME teacher teaches that subjectCode.
+   */
+  function propagateSubjectNameForTeacher(subjectCode, teacherCode, newSubjectName) {
+    parsedStudents.forEach(st => {
+      st.subjects.forEach(s => {
+        if (s.subjectCode === subjectCode && s.teacherCode === teacherCode) {
+          s.subject = newSubjectName;
+        }
+      });
+    });
+  }
+
+  /**
+   * 3) Propagate Teacher Name change everywhere that teacher teaches (both subjects & form tutor reports).
+   */
+  function propagateTeacherNameGlobally(teacherCode, newTeacherName) {
+    teacherNameMap[teacherCode] = newTeacherName;
+    parsedStudents.forEach(st => {
+      st.subjects.forEach(s => {
+        if (s.teacherCode === teacherCode) {
+          s.teacher = newTeacherName;
+        }
+      });
+      st.tutorReports.forEach(t => {
+        if (t.teacherCode === teacherCode) {
+          t.teacher = newTeacherName;
+        }
+      });
+    });
+  }
+
+  // Directory Modal Handlers
+  openDirectoryBtn.addEventListener('click', () => {
+    subjectDirList.innerHTML = '';
+    const subjCodes = Object.keys(subjectNameMap).sort();
+    subjCodes.forEach(code => {
+      const row = document.createElement('div');
+      row.className = 'dir-row';
+      row.innerHTML = `
+        <div class="dir-code" title="${escapeHtml(code)}">${escapeHtml(code)}</div>
+        <input type="text" data-subj-code="${escapeHtml(code)}" value="${escapeHtml(subjectNameMap[code])}" />
+      `;
+      subjectDirList.appendChild(row);
+    });
+
+    teacherDirList.innerHTML = '';
+    const teacherCodes = Object.keys(teacherNameMap).sort();
+    teacherCodes.forEach(code => {
+      const row = document.createElement('div');
+      row.className = 'dir-row';
+      row.innerHTML = `
+        <div class="dir-code" title="${escapeHtml(code)}">${escapeHtml(code)}</div>
+        <input type="text" data-teacher-code="${escapeHtml(code)}" value="${escapeHtml(teacherNameMap[code])}" />
+      `;
+      teacherDirList.appendChild(row);
+    });
+
+    directoryModal.classList.add('open');
+  });
+
+  function closeDirectoryModal() {
+    directoryModal.classList.remove('open');
+  }
+  closeDirTopBtn.addEventListener('click', closeDirectoryModal);
+  cancelDirBtn.addEventListener('click', closeDirectoryModal);
+
+  saveDirBtn.addEventListener('click', () => {
+    subjectDirList.querySelectorAll('input[data-subj-code]').forEach(inp => {
+      const code = inp.dataset.subjCode;
+      const val = cleanVal(inp.value);
+      subjectNameMap[code] = val;
+      parsedStudents.forEach(st => {
+        st.subjects.forEach(s => {
+          if (s.subjectCode === code) {
+            s.subject = val;
+          }
+        });
+      });
+    });
+
+    teacherDirList.querySelectorAll('input[data-teacher-code]').forEach(inp => {
+      const code = inp.dataset.teacherCode;
+      const val = cleanVal(inp.value);
+      propagateTeacherNameGlobally(code, val);
+    });
+
+    closeDirectoryModal();
+    if (parsedStudents[currentIndex]) {
+      renderPreview(currentIndex);
+    }
+    showAlert('Updated subject and teacher names across all student reports.', 'success');
+  });
+
+  // Handle Logo Upload
+  logoInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        logoDataUrl = ev.target.result;
+        logoDimensions = { width: img.naturalWidth, height: img.naturalHeight };
+        logoPreviewBox.innerHTML = `<img src="${logoDataUrl}" alt="School Logo" />`;
+        previewHeader.innerHTML = `<img src="${logoDataUrl}" alt="School Logo" />`;
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  // Handle Signature Upload (Optional)
+  signatureInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        signatureDataUrl = ev.target.result;
+        signatureDimensions = { width: img.naturalWidth, height: img.naturalHeight };
+
+        signaturePreviewBox.innerHTML = `
+          <img src="${signatureDataUrl}" alt="Signature" />
+          <button type="button" class="btn btn-secondary btn-xs" id="removeSigBtn">Remove</button>
+        `;
+        document.getElementById('removeSigBtn').addEventListener('click', clearSignature);
+
+        previewSignatureImg.src = signatureDataUrl;
+        const lbl = signatureLabelInput.value.trim();
+        previewSignatureLabel.textContent = lbl;
+        previewSignatureLabel.style.display = lbl ? 'block' : 'none';
+        previewSignatureSection.style.display = 'flex';
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  function clearSignature() {
+    signatureDataUrl = null;
+    signatureDimensions = { width: 0, height: 0 };
+    signatureInput.value = '';
+    signaturePreviewBox.innerHTML = `<span>No signature uploaded (optional)</span>`;
+    previewSignatureSection.style.display = 'none';
+  }
+
+  // Handle Excel Upload (supports both original 6-column blocks AND exported 7-column blocks with General Comment)
+  excelInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = new Uint8Array(ev.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const firstSheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[firstSheetName];
+
+        const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: null });
+        parsedStudents = parseMatrixRows(rows, workbook);
+        matrixSchema.sourceFileName = file.name;
+
+        if (parsedStudents.length === 0) {
+          showAlert('No student records found in the spreadsheet. Please verify the structure.', 'error');
+          generateBtn.disabled = true;
+          exportSingleBtn.disabled = true;
+          exportExcelBtn.disabled = true;
+          exportExcelTopBtn.disabled = true;
+          openDirectoryBtn.disabled = true;
+          return;
+        }
+
+        populateStudentDropdown();
+        updateCounts();
+        currentIndex = 0;
+        renderPreview(0);
+        generateBtn.disabled = false;
+        exportSingleBtn.disabled = false;
+        exportExcelBtn.disabled = false;
+        exportExcelTopBtn.disabled = false;
+        openDirectoryBtn.disabled = false;
+        prevStudentBtn.disabled = false;
+        nextStudentBtn.disabled = false;
+        showAlert(`Loaded ${parsedStudents.length} students from "${file.name}". Ready to edit, export working Excel, or generate PDFs.`, 'success');
+      } catch (err) {
+        console.error(err);
+        showAlert('Error reading Excel file: ' + err.message, 'error');
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  });
+
+  function parseMatrixRows(rows, workbook) {
+    let headerRowIdx = -1;
+    for (let r = 0; r < Math.min(rows.length, 10); r++) {
+      const row = rows[r] || [];
+      const hasAttainment = row.some(c => String(c || '').trim().toLowerCase() === 'attainment grade');
+      const hasEffort = row.some(c => String(c || '').trim().toLowerCase() === 'overall effort');
+      if (hasAttainment && hasEffort) {
+        headerRowIdx = r;
+        break;
+      }
+    }
+
+    if (headerRowIdx === -1) {
+      throw new Error('Could not locate "Attainment Grade" and "Overall Effort" header row.');
+    }
+
+    subjectNameMap = {};
+    teacherNameMap = {};
+    matrixSchema.subjectBlocks = [];
+    matrixSchema.tutorBlocks = [];
+
+    // Check if workbook has a saved "Mappings & Settings" sheet from a previous export
+    const savedSubjectDisplayByPair = {};
+    if (workbook && workbook.SheetNames.includes('Mappings & Settings')) {
+      const metaSheet = workbook.Sheets['Mappings & Settings'];
+      const metaRows = XLSX.utils.sheet_to_json(metaSheet, { header: 1, defval: null });
+      for (let i = 1; i < metaRows.length; i++) {
+        const mr = metaRows[i] || [];
+        const kind = String(mr[0] || '').trim();
+        const code = String(mr[1] || '').trim();
+        const display = String(mr[2] || '').trim();
+        const extra = String(mr[3] || '').trim();
+        if (kind === 'SUBJECT' && code && display) {
+          subjectNameMap[code] = display;
+        } else if (kind === 'TEACHER' && code && display) {
+          teacherNameMap[code] = display;
+        } else if (kind === 'PAIR_SUBJECT' && code && extra && display) {
+          savedSubjectDisplayByPair[`${code}||${extra}`] = display;
+        } else if (kind === 'TITLE' && display) {
+          reportTitleInput.value = display;
+          previewReportTitle.textContent = display;
+        } else if (kind === 'SUBTITLE' && display) {
+          subtitleInput.value = display;
+          previewSubtitle.textContent = display;
+        }
+      }
+    }
+
+    const rSection = rows[0] || [];
+    const rSubject = rows[1] || [];
+    const rTeacher = rows[2] || [];
+    const rSubHead = rows[headerRowIdx] || [];
+    const maxCols = Math.max(rSection.length, rSubject.length, rTeacher.length, rSubHead.length);
+
+    let currSection = '';
+    let currSubject = '';
+    let currTeacher = '';
+    const colMeta = [];
+
+    for (let c = 0; c < maxCols; c++) {
+      if (rSection[c] !== null && String(rSection[c]).trim() !== '') {
+        currSection = String(rSection[c]).trim();
+      }
+      if (rSubject[c] !== null && String(rSubject[c]).trim() !== '') {
+        currSubject = String(rSubject[c]).trim();
+      }
+      if (rTeacher[c] !== null && String(rTeacher[c]).trim() !== '') {
+        currTeacher = String(rTeacher[c]).trim();
+      }
+      const subHead = rSubHead[c] !== null ? String(rSubHead[c]).trim() : '';
+      colMeta.push({
+        section: currSection,
+        subjectOrForm: currSubject,
+        teacher: currTeacher,
+        subHead: subHead
+      });
+    }
+
+    const subjectBlocks = [];
+    const tutorBlocks = [];
+
+    let c = 3;
+    while (c < maxCols) {
+      const meta = colMeta[c];
+      const shLower = meta.subHead.toLowerCase();
+
+      if (meta.section.toLowerCase().includes('subject') && shLower === 'attainment grade') {
+        const sCode = meta.subjectOrForm || 'Subject';
+        const tCode = meta.teacher || '/';
+        if (!subjectNameMap[sCode]) {
+          subjectNameMap[sCode] = resolveInitialSubjectName(sCode);
+        }
+        if (tCode !== '/' && !teacherNameMap[tCode]) {
+          teacherNameMap[tCode] = tCode;
+        }
+
+        // Detect whether this block has a "General Comment" column (7-col exported format vs 6-col original format)
+        const col4Head = (colMeta[c + 4]?.subHead || '').toLowerCase();
+        const hasGeneralCol = col4Head === 'general comment';
+
+        const blk = hasGeneralCol
+          ? {
+              subjectCode: sCode,
+              teacherCode: tCode,
+              colGrade: c,
+              colEffort: c + 1,
+              colBehaviour: c + 2,
+              colAttendance: c + 3,
+              colGeneral: c + 4,
+              colReport: c + 5,
+              colTarget: c + 6
+            }
+          : {
+              subjectCode: sCode,
+              teacherCode: tCode,
+              colGrade: c,
+              colEffort: c + 1,
+              colBehaviour: c + 2,
+              colAttendance: c + 3,
+              colGeneral: -1,
+              colReport: c + 4,
+              colTarget: c + 5
+            };
+
+        subjectBlocks.push(blk);
+        matrixSchema.subjectBlocks.push({ subjectCode: sCode, teacherCode: tCode });
+        c += hasGeneralCol ? 7 : 6;
+      } else if (meta.section.toLowerCase().includes('form tutor')) {
+        if (shLower.includes('form tutor') || (shLower === '' && c + 1 < maxCols)) {
+          const tCode = meta.teacher || '/';
+          if (tCode !== '/' && !teacherNameMap[tCode]) {
+            teacherNameMap[tCode] = tCode;
+          }
+          const tblk = {
+            tutorForm: meta.subjectOrForm || '',
+            teacherCode: tCode,
+            colComment: c,
+            colTarget: c + 1
+          };
+          tutorBlocks.push(tblk);
+          matrixSchema.tutorBlocks.push({ tutorForm: meta.subjectOrForm || '', teacherCode: tCode });
+          c += 2;
+        } else {
+          c += 1;
+        }
+      } else {
+        c += 1;
+      }
+    }
+
+    const students = [];
+    for (let r = headerRowIdx + 1; r < rows.length; r++) {
+      const row = rows[r];
+      if (!row || !row[0]) continue;
+
+      const name = String(row[0]).trim();
+      if (!name) continue;
+
+      const year = cleanVal(row[1]);
+      const form = cleanVal(row[2]);
+
+      const subjects = [];
+      for (const blk of subjectBlocks) {
+        const grade = cleanVal(row[blk.colGrade]);
+        const effort = cleanVal(row[blk.colEffort]);
+        const behaviour = cleanVal(row[blk.colBehaviour]);
+        const attendance = cleanVal(row[blk.colAttendance]);
+        const generalComment = blk.colGeneral >= 0 ? cleanVal(row[blk.colGeneral]) : '/';
+        const report = cleanVal(row[blk.colReport]);
+        const target = cleanVal(row[blk.colTarget]);
+
+        const allEmpty = [grade, effort, behaviour, attendance, generalComment, report, target].every(v => v === '/');
+        if (allEmpty) continue;
+
+        const pairKey = `${blk.subjectCode}||${blk.teacherCode}`;
+        const displaySubj = savedSubjectDisplayByPair[pairKey] || subjectNameMap[blk.subjectCode] || blk.subjectCode;
+        const displayTeacher = teacherNameMap[blk.teacherCode] || blk.teacherCode;
+
+        subjects.push({
+          subjectCode: blk.subjectCode,
+          teacherCode: blk.teacherCode,
+          subject: displaySubj,
+          teacher: displayTeacher,
+          grade,
+          effort,
+          behaviour,
+          attendance,
+          generalComment,
+          report,
+          target
+        });
+      }
+
+      const allTutorEntries = [];
+      for (const tblk of tutorBlocks) {
+        const comment = cleanVal(row[tblk.colComment]);
+        const target = cleanVal(row[tblk.colTarget]);
+        if (comment === '/' && target === '/') continue;
+
+        allTutorEntries.push({
+          tutorForm: tblk.tutorForm,
+          teacherCode: tblk.teacherCode,
+          teacher: teacherNameMap[tblk.teacherCode] || tblk.teacherCode,
+          comment,
+          target
+        });
+      }
+
+      let tutorReports = allTutorEntries;
+      if (allTutorEntries.length > 1 && form !== '/') {
+        const matched = allTutorEntries.filter(t => t.tutorForm.toLowerCase() === form.toLowerCase());
+        if (matched.length > 0) {
+          tutorReports = matched;
+        } else {
+          tutorReports = [allTutorEntries[0]];
+        }
+      }
+
+      students.push({
+        name,
+        year,
+        form,
+        subjects,
+        tutorReports
+      });
+    }
+
+    return students;
+  }
+
+  /**
+   * EXPORT WORKING EXCEL (.xlsx) IN MATRIX FORMAT SO IT CAN BE RE-IMPORTED AS NEXT MATRIX
+   */
+  function exportWorkingExcelMatrix() {
+    if (parsedStudents.length === 0) return;
+
+    // Collect ordered list of unique (subjectCode, teacherCode) blocks
+    const orderedSubjectBlocks = [];
+    const seenSubjPair = new Set();
+
+    matrixSchema.subjectBlocks.forEach(b => {
+      const k = `${b.subjectCode}||${b.teacherCode}`;
+      if (!seenSubjPair.has(k)) {
+        seenSubjPair.add(k);
+        orderedSubjectBlocks.push({ subjectCode: b.subjectCode, teacherCode: b.teacherCode });
+      }
+    });
+
+    parsedStudents.forEach(st => {
+      st.subjects.forEach(s => {
+        const k = `${s.subjectCode}||${s.teacherCode}`;
+        if (!seenSubjPair.has(k)) {
+          seenSubjPair.add(k);
+          orderedSubjectBlocks.push({ subjectCode: s.subjectCode, teacherCode: s.teacherCode });
+        }
+      });
+    });
+
+    // Collect ordered list of unique (tutorForm, teacherCode) blocks
+    const orderedTutorBlocks = [];
+    const seenTutorPair = new Set();
+
+    matrixSchema.tutorBlocks.forEach(tb => {
+      const k = `${tb.tutorForm}||${tb.teacherCode}`;
+      if (!seenTutorPair.has(k)) {
+        seenTutorPair.add(k);
+        orderedTutorBlocks.push({ tutorForm: tb.tutorForm, teacherCode: tb.teacherCode });
+      }
+    });
+
+    parsedStudents.forEach(st => {
+      st.tutorReports.forEach(t => {
+        const tf = t.tutorForm || st.form || '';
+        const k = `${tf}||${t.teacherCode}`;
+        if (!seenTutorPair.has(k)) {
+          seenTutorPair.add(k);
+          orderedTutorBlocks.push({ tutorForm: tf, teacherCode: t.teacherCode });
+        }
+      });
+    });
+
+    // Build 4-row matrix header matching original matrix.xlsx structure
+    const row0 = ['Student Info', null, null];
+    const row1 = [null, null, null];
+    const row2 = [null, null, null];
+    const row3 = ['Student Name', 'Year', 'Form'];
+
+    const merges = [
+      { s: { r: 0, c: 0 }, e: { r: 2, c: 2 } }
+    ];
+
+    let colPtr = 3;
+
+    // Subject blocks (7 columns each: Attainment Grade, Overall Effort, Behaviour, Attendance, General Comment, Subject Report, Target Comment)
+    if (orderedSubjectBlocks.length > 0) {
+      const subjSectionStart = colPtr;
+      orderedSubjectBlocks.forEach(blk => {
+        // Resolve current display subject name for this (subjectCode, teacherCode) pair
+        let displaySubj = subjectNameMap[blk.subjectCode] || blk.subjectCode;
+        for (const st of parsedStudents) {
+          const match = st.subjects.find(s => s.subjectCode === blk.subjectCode && s.teacherCode === blk.teacherCode);
+          if (match && match.subject) {
+            displaySubj = match.subject;
+            break;
+          }
+        }
+        const displayTeacher = teacherNameMap[blk.teacherCode] || blk.teacherCode;
+
+        row0.push(colPtr === subjSectionStart ? 'Subjects' : null, null, null, null, null, null, null);
+        row1.push(displaySubj, null, null, null, null, null, null);
+        row2.push(displayTeacher, null, null, null, null, null, null);
+        row3.push(
+          'Attainment Grade',
+          'Overall Effort',
+          'Behaviour',
+          'Attendance',
+          'General Comment',
+          'Subject Report',
+          'Target Comment'
+        );
+
+        merges.push({ s: { r: 1, c: colPtr }, e: { r: 1, c: colPtr + 6 } });
+        merges.push({ s: { r: 2, c: colPtr }, e: { r: 2, c: colPtr + 6 } });
+        colPtr += 7;
+      });
+      merges.push({ s: { r: 0, c: subjSectionStart }, e: { r: 0, c: colPtr - 1 } });
+    }
+
+    // Form Tutor blocks (2 columns each: Form Tutor Comment, Form Tutor Target Comment)
+    if (orderedTutorBlocks.length > 0) {
+      const tutorSectionStart = colPtr;
+      orderedTutorBlocks.forEach(tblk => {
+        const displayTeacher = teacherNameMap[tblk.teacherCode] || tblk.teacherCode;
+
+        row0.push(colPtr === tutorSectionStart ? 'Form Tutor' : null, null);
+        row1.push(tblk.tutorForm || '', null);
+        row2.push(displayTeacher, null);
+        row3.push('Form Tutor Comment', 'Form Tutor Target Comment');
+
+        merges.push({ s: { r: 1, c: colPtr }, e: { r: 1, c: colPtr + 1 } });
+        merges.push({ s: { r: 2, c: colPtr }, e: { r: 2, c: colPtr + 1 } });
+        colPtr += 2;
+      });
+      merges.push({ s: { r: 0, c: tutorSectionStart }, e: { r: 0, c: colPtr - 1 } });
+    }
+
+    const aoa = [row0, row1, row2, row3];
+
+    // Populate one row per student
+    parsedStudents.forEach(st => {
+      const r = [
+        st.name || '',
+        st.year === '/' ? '' : st.year,
+        st.form === '/' ? '' : st.form
+      ];
+
+      orderedSubjectBlocks.forEach(blk => {
+        const s = st.subjects.find(item => item.subjectCode === blk.subjectCode && item.teacherCode === blk.teacherCode);
+        if (s) {
+          r.push(
+            s.grade === '/' ? '' : s.grade,
+            s.effort === '/' ? '' : s.effort,
+            s.behaviour === '/' ? '' : s.behaviour,
+            s.attendance === '/' ? '' : s.attendance,
+            s.generalComment === '/' ? '' : s.generalComment,
+            s.report === '/' ? '' : s.report,
+            s.target === '/' ? '' : s.target
+          );
+        } else {
+          r.push('', '', '', '', '', '', '');
+        }
+      });
+
+      orderedTutorBlocks.forEach(tblk => {
+        const t = st.tutorReports.find(item =>
+          item.teacherCode === tblk.teacherCode &&
+          ((item.tutorForm || '').toLowerCase() === (tblk.tutorForm || '').toLowerCase() || !tblk.tutorForm)
+        );
+        if (t) {
+          r.push(
+            t.comment === '/' ? '' : t.comment,
+            t.target === '/' ? '' : t.target
+          );
+        } else {
+          r.push('', '');
+        }
+      });
+
+      aoa.push(r);
+    });
+
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!merges'] = merges;
+
+    // Set sensible column widths
+    const cols = [{ wch: 24 }, { wch: 10 }, { wch: 10 }];
+    for (let i = 3; i < colPtr; i++) {
+      const head = String(row3[i] || '');
+      if (head.includes('Comment') || head.includes('Report')) {
+        cols.push({ wch: 36 });
+      } else {
+        cols.push({ wch: 14 });
+      }
+    }
+    ws['!cols'] = cols;
+
+    XLSX.utils.book_append_sheet(wb, ws, 'Assessment Matrix');
+
+    // Second sheet: Mappings & Settings so renamed subjects/teachers and report headings persist on re-import
+    const metaAoa = [
+      ['Type', 'Code', 'Display Name', 'Extra'],
+      ['TITLE', '', reportTitleInput.value.trim(), ''],
+      ['SUBTITLE', '', subtitleInput.value.trim(), '']
+    ];
+    Object.keys(subjectNameMap).sort().forEach(code => {
+      metaAoa.push(['SUBJECT', code, subjectNameMap[code], '']);
+    });
+    Object.keys(teacherNameMap).sort().forEach(code => {
+      metaAoa.push(['TEACHER', code, teacherNameMap[code], '']);
+    });
+    orderedSubjectBlocks.forEach(blk => {
+      for (const st of parsedStudents) {
+        const match = st.subjects.find(s => s.subjectCode === blk.subjectCode && s.teacherCode === blk.teacherCode);
+        if (match) {
+          metaAoa.push(['PAIR_SUBJECT', blk.subjectCode, match.subject, blk.teacherCode]);
+          break;
+        }
+      }
+    });
+
+    const metaWs = XLSX.utils.aoa_to_sheet(metaAoa);
+    metaWs['!cols'] = [{ wch: 16 }, { wch: 16 }, { wch: 34 }, { wch: 16 }];
+    XLSX.utils.book_append_sheet(wb, metaWs, 'Mappings & Settings');
+
+    const baseFileName = (matrixSchema.sourceFileName || 'matrix.xlsx').replace(/\.xlsx?$/i, '');
+    const outFileName = `${baseFileName}_working.xlsx`;
+    XLSX.writeFile(wb, outFileName);
+    showAlert(`Exported "${outFileName}". You can edit it in Excel or import it directly back here as your next matrix.`, 'success');
+  }
+
+  exportExcelBtn.addEventListener('click', exportWorkingExcelMatrix);
+  exportExcelTopBtn.addEventListener('click', exportWorkingExcelMatrix);
+
+  function populateStudentDropdown() {
+    studentPreviewSelect.innerHTML = '';
+    parsedStudents.forEach((st, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx;
+      const isEmpty = st.subjects.length === 0 && st.tutorReports.length === 0;
+      const tag = isEmpty ? ' [Empty]' : ` (${st.subjects.length} subj)`;
+      opt.textContent = `${st.name}${tag}`;
+      studentPreviewSelect.appendChild(opt);
+    });
+    studentPreviewSelect.disabled = false;
+  }
+
+  studentPreviewSelect.addEventListener('change', (e) => {
+    currentIndex = Number(e.target.value);
+    renderPreview(currentIndex);
+  });
+
+  prevStudentBtn.addEventListener('click', () => {
+    if (parsedStudents.length === 0) return;
+    currentIndex = (currentIndex - 1 + parsedStudents.length) % parsedStudents.length;
+    studentPreviewSelect.value = currentIndex;
+    renderPreview(currentIndex);
+  });
+
+  nextStudentBtn.addEventListener('click', () => {
+    if (parsedStudents.length === 0) return;
+    currentIndex = (currentIndex + 1) % parsedStudents.length;
+    studentPreviewSelect.value = currentIndex;
+    renderPreview(currentIndex);
+  });
+
+  function updateCounts() {
+    const emptyCount = parsedStudents.filter(s => s.subjects.length === 0 && s.tutorReports.length === 0).length;
+    const toGenerate = includeEmptyCheck.checked
+      ? parsedStudents.length
+      : parsedStudents.length - emptyCount;
+
+    totalCountPill.textContent = `${toGenerate} Reports to Export`;
+    emptyCountPill.textContent = `${emptyCount} Empty Student${emptyCount === 1 ? '' : 's'}`;
+  }
+
+  function renderPreview(index) {
+    const student = parsedStudents[index];
+    if (!student) return;
+
+    previewStudentName.textContent = student.name;
+    previewStudentYear.textContent = student.year || '/';
+    previewStudentForm.textContent = student.form || '/';
+
+    previewReportTitle.textContent = reportTitleInput.value.trim() || 'End of Term Assessment Report';
+    const subVal = subtitleInput.value.trim();
+    previewSubtitle.textContent = subVal;
+    previewSubtitle.style.display = subVal ? 'block' : 'none';
+
+    // Render Grades Table
+    previewTableBody.innerHTML = '';
+    if (student.subjects.length === 0) {
+      previewTableBody.innerHTML = `
+        <tr class="empty-row">
+          <td colspan="5">/ (No subject grades recorded for this student)</td>
+        </tr>
+      `;
+    } else {
+      student.subjects.forEach((subj, sIdx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>
+            <strong contenteditable="true" data-field="subject" title="Edit subject name (syncs for this teacher)">${escapeHtml(subj.subject)}</strong>
+            <span style="color:#64748b; font-size:0.76rem;"> (<span contenteditable="true" data-field="teacher" title="Edit teacher name (syncs globally)">${escapeHtml(subj.teacher)}</span>)</span>
+          </td>
+          <td contenteditable="true" data-field="grade" style="font-weight:700;">${escapeHtml(subj.grade)}</td>
+          <td contenteditable="true" data-field="effort">${escapeHtml(subj.effort)}</td>
+          <td contenteditable="true" data-field="behaviour">${escapeHtml(subj.behaviour)}</td>
+          <td contenteditable="true" data-field="attendance">${escapeHtml(subj.attendance)}</td>
+        `;
+
+        tr.querySelectorAll('[contenteditable="true"]').forEach(el => {
+          el.addEventListener('blur', () => {
+            const field = el.dataset.field;
+            const val = cleanVal(el.innerText);
+            el.innerText = val;
+
+            if (field === 'subject') {
+              propagateSubjectNameForTeacher(subj.subjectCode, subj.teacherCode, val);
+              renderPreview(currentIndex);
+            } else if (field === 'teacher') {
+              propagateTeacherNameGlobally(subj.teacherCode, val);
+              renderPreview(currentIndex);
+            } else {
+              student.subjects[sIdx][field] = val;
+              renderCommentsSection(student);
+            }
+          });
+        });
+
+        previewTableBody.appendChild(tr);
+      });
+    }
+
+    renderCommentsSection(student);
+  }
+
+  function renderCommentsSection(student) {
+    previewCommentsContainer.innerHTML = '';
+
+    const hasSubjects = student.subjects.length > 0;
+    const hasTutors = student.tutorReports.length > 0;
+
+    if (!hasSubjects && !hasTutors) {
+      previewCommentsContainer.innerHTML = `
+        <div style="color:#94a3b8; font-style:italic; font-size:0.84rem; padding:6px 0;">
+          / (No subject or form tutor comments recorded)
+        </div>
+      `;
+      return;
+    }
+
+    // Subject Report Cards (General Comment -> Subject Report -> Target Comment inside the same box)
+    student.subjects.forEach((subj, sIdx) => {
+      const card = document.createElement('div');
+      card.className = 'comment-card';
+      const formLabel = student.form && student.form !== '/' ? `Form ${escapeHtml(student.form)}` : 'this Form';
+
+      card.innerHTML = `
+        <div class="comment-card-header">
+          <span class="comment-card-subj">
+            <span contenteditable="true" data-field="subject" title="Edit subject name (syncs for this teacher)">${escapeHtml(subj.subject)}</span>
+            <span style="font-weight:400; color:#475569;"> (<span contenteditable="true" data-field="teacher" title="Edit teacher name (syncs globally)">${escapeHtml(subj.teacher)}</span>)</span>
+          </span>
+          <span class="comment-card-metrics">Grade: ${escapeHtml(subj.grade)} | Effort: ${escapeHtml(subj.effort)} | Behaviour: ${escapeHtml(subj.behaviour)} | Attendance: ${escapeHtml(subj.attendance)}</span>
+        </div>
+        <div class="comment-card-body">
+          <div class="subj-general-box">
+            <span class="comment-label">
+              <span>General Comment</span>
+              <span class="sync-tag">Auto-syncs to all ${formLabel} students with ${escapeHtml(subj.teacher)}</span>
+            </span>
+            <div class="subj-general-text" contenteditable="true" data-field="generalComment">${escapeHtml(subj.generalComment || '/')}</div>
+          </div>
+
+          <span class="comment-label">Subject Report</span>
+          <div class="comment-text" contenteditable="true" data-field="report">${escapeHtml(subj.report)}</div>
+
+          <div class="target-box">
+            <span class="comment-label">Target Comment</span>
+            <div class="target-text" contenteditable="true" data-field="target">${escapeHtml(subj.target)}</div>
+          </div>
+        </div>
+      `;
+
+      card.querySelectorAll('[contenteditable="true"]').forEach(el => {
+        el.addEventListener('focus', () => {
+          if (el.innerText.trim() === '/') {
+            el.innerText = '';
+          }
+        });
+        el.addEventListener('blur', () => {
+          const field = el.dataset.field;
+          const val = cleanVal(el.innerText);
+          el.innerText = val;
+
+          if (field === 'subject') {
+            propagateSubjectNameForTeacher(subj.subjectCode, subj.teacherCode, val);
+            renderPreview(currentIndex);
+          } else if (field === 'teacher') {
+            propagateTeacherNameGlobally(subj.teacherCode, val);
+            renderPreview(currentIndex);
+          } else if (field === 'generalComment') {
+            propagateGeneralComment(student, subj, val);
+          } else {
+            student.subjects[sIdx][field] = val;
+          }
+        });
+        el.addEventListener('input', () => {
+          const field = el.dataset.field;
+          const val = cleanVal(el.innerText);
+          if (field === 'generalComment') {
+            propagateGeneralComment(student, subj, val);
+          } else if (field !== 'subject' && field !== 'teacher') {
+            student.subjects[sIdx][field] = val;
+          }
+        });
+      });
+
+      previewCommentsContainer.appendChild(card);
+    });
+
+    // Form Tutor Report Cards
+    student.tutorReports.forEach((tut, tIdx) => {
+      const card = document.createElement('div');
+      card.className = 'comment-card';
+      card.style.borderColor = '#142864';
+      card.innerHTML = `
+        <div class="comment-card-header" style="background-color:#142864; color:#ffffff;">
+          <span class="comment-card-subj" style="color:#ffffff;">Form Tutor Report (<span contenteditable="true" data-field="teacher" style="color:#ffffff;" title="Edit teacher name (syncs globally)">${escapeHtml(tut.teacher)}</span>)</span>
+          <span class="comment-card-metrics" style="color:#f5c400;">Form: ${escapeHtml(student.form)}</span>
+        </div>
+        <div class="comment-card-body">
+          <span class="comment-label">Form Tutor Comment</span>
+          <div class="comment-text" contenteditable="true" data-field="comment">${escapeHtml(tut.comment)}</div>
+          <div class="target-box">
+            <span class="comment-label">Form Tutor Target Comment</span>
+            <div class="target-text" contenteditable="true" data-field="target">${escapeHtml(tut.target)}</div>
+          </div>
+        </div>
+      `;
+
+      card.querySelectorAll('[contenteditable="true"]').forEach(el => {
+        el.addEventListener('focus', () => {
+          if (el.innerText.trim() === '/') {
+            el.innerText = '';
+          }
+        });
+        el.addEventListener('blur', () => {
+          const field = el.dataset.field;
+          const val = cleanVal(el.innerText);
+          el.innerText = val;
+          if (field === 'teacher') {
+            propagateTeacherNameGlobally(tut.teacherCode, val);
+            renderPreview(currentIndex);
+          } else {
+            student.tutorReports[tIdx][field] = val;
+          }
+        });
+        el.addEventListener('input', () => {
+          const field = el.dataset.field;
+          if (field !== 'teacher') {
+            student.tutorReports[tIdx][field] = cleanVal(el.innerText);
+          }
+        });
+      });
+
+      previewCommentsContainer.appendChild(card);
+    });
+  }
+
+  // Export Single Currently Viewed Student PDF
+  exportSingleBtn.addEventListener('click', () => {
+    const student = parsedStudents[currentIndex];
+    if (!student) return;
+    const pdfDoc = buildStudentPdf(student);
+    const fileName = `${sanitizeFilename(student.name)}.pdf`;
+    pdfDoc.save(fileName);
+  });
+
+  // Choose Output Folder
+  selectFolderBtn.addEventListener('click', async () => {
+    if (!('showDirectoryPicker' in window)) {
+      showAlert(
+        'Your browser does not support direct folder selection (use Chrome or Edge). You can still click "Generate All Student PDFs" to download a ZIP archive.',
+        'error'
+      );
+      return;
+    }
+
+    try {
+      selectedDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      folderStatus.textContent = `Selected Folder: ${selectedDirHandle.name}`;
+      folderStatus.classList.add('selected');
+      statusAlert.style.display = 'none';
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        showAlert('Could not access folder: ' + err.message, 'error');
+      }
+    }
+  });
+
+  // Batch Generate All PDFs
+  generateBtn.addEventListener('click', async () => {
+    if (parsedStudents.length === 0) return;
+
+    const studentsToProcess = includeEmptyCheck.checked
+      ? parsedStudents
+      : parsedStudents.filter(s => s.subjects.length > 0 || s.tutorReports.length > 0);
+
+    if (studentsToProcess.length === 0) {
+      showAlert('No students match the selected export criteria.', 'error');
+      return;
+    }
+
+    let useZipFallback = false;
+    if ('showDirectoryPicker' in window) {
+      if (!selectedDirHandle) {
+        try {
+          selectedDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+          folderStatus.textContent = `Selected Folder: ${selectedDirHandle.name}`;
+          folderStatus.classList.add('selected');
+        } catch (err) {
+          if (err.name === 'AbortError') return;
+          useZipFallback = true;
+        }
+      }
+    } else {
+      useZipFallback = true;
+    }
+
+    generateBtn.disabled = true;
+    progressWrapper.style.display = 'block';
+    statusAlert.style.display = 'none';
+
+    const zip = useZipFallback ? new JSZip() : null;
+    const usedFilenames = new Set();
+
+    try {
+      for (let i = 0; i < studentsToProcess.length; i++) {
+        const student = studentsToProcess[i];
+        const pdfDoc = buildStudentPdf(student);
+        const pdfArrayBuffer = pdfDoc.output('arraybuffer');
+
+        let baseName = sanitizeFilename(student.name);
+        let fileName = `${baseName}.pdf`;
+        let counter = 2;
+        while (usedFilenames.has(fileName.toLowerCase())) {
+          fileName = `${baseName} (${counter}).pdf`;
+          counter++;
+        }
+        usedFilenames.add(fileName.toLowerCase());
+
+        if (!useZipFallback && selectedDirHandle) {
+          const fileHandle = await selectedDirHandle.getFileHandle(fileName, { create: true });
+          const writable = await fileHandle.createWritable();
+          await writable.write(pdfArrayBuffer);
+          await writable.close();
+        } else {
+          zip.file(fileName, pdfArrayBuffer);
+        }
+
+        const pct = Math.round(((i + 1) / studentsToProcess.length) * 100);
+        progressBarFill.style.width = `${pct}%`;
+        progressText.textContent = `Generating ${i + 1} of ${studentsToProcess.length}: ${fileName}`;
+
+        if (i % 5 === 0) {
+          await new Promise(r => setTimeout(r, 10));
+        }
+      }
+
+      if (useZipFallback && zip) {
+        progressText.textContent = 'Packaging ZIP archive...';
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(zipBlob);
+        link.download = 'Student_Assessment_Reports.zip';
+        link.click();
+        URL.revokeObjectURL(link.href);
+        showAlert(`Generated ${studentsToProcess.length} PDF reports and downloaded as Student_Assessment_Reports.zip.`, 'success');
+      } else {
+        showAlert(`Successfully saved ${studentsToProcess.length} PDF reports to folder "${selectedDirHandle.name}".`, 'success');
+      }
+    } catch (err) {
+      console.error(err);
+      showAlert('Error generating PDFs: ' + err.message, 'error');
+    } finally {
+      generateBtn.disabled = false;
+    }
+  });
+
+  function getEditedDescriptors() {
+    const effortTitle = document.getElementById('effortDescTitle').innerText.trim() || 'Grade Descriptors Effort';
+    const effortRows = [];
+    document.querySelectorAll('#effortDescTable tbody tr').forEach(tr => {
+      const cells = tr.querySelectorAll('td');
+      if (cells.length >= 2) {
+        effortRows.push([
+          cells[0].innerText.trim(),
+          cells[1].innerText.trim()
+        ]);
+      }
+    });
+
+    const attainmentTitle = document.getElementById('attainmentDescTitle').innerText.trim() || 'Grade Descriptors Attainment';
+    const attainmentGrades = [];
+    document.querySelectorAll('#attainmentGradesRow td').forEach(td => {
+      attainmentGrades.push(td.innerText.trim());
+    });
+    const attainmentNote = document.getElementById('attainmentNoteCell').innerText.trim();
+
+    return {
+      effortTitle,
+      effortRows,
+      attainmentTitle,
+      attainmentGrades,
+      attainmentNote
+    };
+  }
+
+  /**
+   * Builds a multi-page A4 PDF report for a single student:
+   * Page 1: Logo, Title, Student Details, Grade Descriptors, Academic Overview
+   * Page 2+: Subject & Form Tutor Comments (always starting on the next page) + Right-aligned Signature
+   */
+  function buildStudentPdf(student) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4'
+    });
+
+    const pageWidth = doc.internal.pageSize.getWidth();   // 210mm
+    const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
+    const marginLeft = 16;
+    const marginRight = 16;
+    const contentWidth = pageWidth - marginLeft - marginRight;
+
+    const bisNavy = [20, 40, 100];
+    const bisGold = [245, 196, 0];
+    const slateText = [51, 65, 85];
+
+    const mode = footerLayoutSelect.value;
+    const footerLineHeight = 4.0;
+    const footerLinesCount = mode === 'split'
+      ? Math.max(footerLeftInput.value.split('\n').length, footerRightInput.value.split('\n').length, 1)
+      : Math.max(footerCenterInput.value.split('\n').length, 1);
+    const footerReserve = footerLinesCount * footerLineHeight + 16;
+    const maxBodyY = pageHeight - footerReserve;
+
+    let cursorY = 14;
+
+    // 1. Logo
+    if (logoDataUrl && logoDimensions.width > 0) {
+      const maxLogoWidth = 170;
+      const maxLogoHeight = 22;
+      const ratio = Math.min(maxLogoWidth / logoDimensions.width, maxLogoHeight / logoDimensions.height);
+      const drawW = logoDimensions.width * ratio;
+      const drawH = logoDimensions.height * ratio;
+      doc.addImage(logoDataUrl, marginLeft, cursorY, drawW, drawH);
+      cursorY += drawH + 6;
+    } else {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(14);
+      doc.setTextColor(...bisNavy);
+      doc.text('BRITISH INTERNATIONAL SCHOOL', marginLeft, cursorY + 6);
+      cursorY += 12;
+    }
+
+    // 2. Title Block
+    doc.setDrawColor(...bisNavy);
+    doc.setLineWidth(0.7);
+    doc.line(marginLeft, cursorY, pageWidth - marginRight, cursorY);
+    cursorY += 7;
+
+    const reportTitle = reportTitleInput.value.trim() || 'End of Term Assessment Report';
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.setTextColor(...bisNavy);
+    doc.text(reportTitle, marginLeft, cursorY);
+
+    const subtitle = subtitleInput.value.trim();
+    if (subtitle) {
+      cursorY += 6;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(59, 89, 152);
+      doc.text(subtitle, marginLeft, cursorY);
+    }
+
+    cursorY += 4;
+    doc.setDrawColor(...bisGold);
+    doc.setLineWidth(0.6);
+    doc.line(marginLeft, cursorY, pageWidth - marginRight, cursorY);
+    cursorY += 7;
+
+    // 3. Student Info Box (Name | Year | Form)
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.rect(marginLeft, cursorY, contentWidth, 14, 'FD');
+    doc.setFillColor(...bisNavy);
+    doc.rect(marginLeft, cursorY, 1.5, 14, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('STUDENT NAME', marginLeft + 4, cursorY + 4.5);
+    doc.text('YEAR GROUP', marginLeft + 112, cursorY + 4.5);
+    doc.text('FORM', marginLeft + 146, cursorY + 4.5);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text(student.name || '/', marginLeft + 4, cursorY + 10.5);
+    doc.text(student.year || '/', marginLeft + 112, cursorY + 10.5);
+    doc.text(student.form || '/', marginLeft + 146, cursorY + 10.5);
+
+    cursorY += 18;
+
+    // 4. Editable Grade Descriptors Section BEFORE Academic Overview
+    if (includeDescriptorsCheck.checked) {
+      const desc = getEditedDescriptors();
+
+      doc.autoTable({
+        startY: cursorY,
+        margin: { left: marginLeft, right: marginRight, bottom: footerReserve },
+        head: [[{ content: desc.effortTitle, colSpan: 2 }]],
+        body: desc.effortRows,
+        theme: 'grid',
+        headStyles: {
+          fillColor: bisNavy,
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          fontSize: 8.2,
+          cellPadding: 2.3
+        },
+        bodyStyles: {
+          fontSize: 7.4,
+          textColor: [30, 41, 59],
+          cellPadding: 2.0,
+          lineColor: [203, 213, 225],
+          lineWidth: 0.25
+        },
+        alternateRowStyles: {
+          fillColor: [248, 250, 252]
+        },
+        columnStyles: {
+          0: {
+            cellWidth: 11,
+            halign: 'center',
+            fontStyle: 'bold',
+            fillColor: [238, 242, 255],
+            textColor: bisNavy
+          },
+          1: {
+            halign: 'left',
+            cellWidth: 'auto'
+          }
+        }
+      });
+
+      cursorY = doc.lastAutoTable.finalY + 3.5;
+
+      const colCount = Math.max(desc.attainmentGrades.length, 1);
+      doc.autoTable({
+        startY: cursorY,
+        margin: { left: marginLeft, right: marginRight, bottom: footerReserve },
+        head: [[{ content: desc.attainmentTitle, colSpan: colCount }]],
+        body: [
+          desc.attainmentGrades.map(g => ({
+            content: g,
+            styles: {
+              halign: 'center',
+              fontStyle: 'bold',
+              fillColor: [238, 242, 255],
+              textColor: bisNavy
+            }
+          })),
+          [
+            {
+              content: desc.attainmentNote,
+              colSpan: colCount,
+              styles: {
+                halign: 'left',
+                fillColor: [248, 250, 252],
+                textColor: [51, 65, 85],
+                fontSize: 7.3
+              }
+            }
+          ]
+        ],
+        theme: 'grid',
+        headStyles: {
+          fillColor: bisNavy,
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          fontSize: 8.2,
+          cellPadding: 2.3
+        },
+        bodyStyles: {
+          fontSize: 7.8,
+          cellPadding: 2.1,
+          lineColor: [203, 213, 225],
+          lineWidth: 0.25
+        }
+      });
+
+      cursorY = doc.lastAutoTable.finalY + 7;
+    }
+
+    // 5. Academic Overview Table
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(...bisNavy);
+    doc.text('ACADEMIC OVERVIEW', marginLeft, cursorY);
+    cursorY += 2.5;
+
+    const tableBody = student.subjects.length > 0
+      ? student.subjects.map(s => [
+          `${s.subject} (${s.teacher})`,
+          s.grade || '/',
+          s.effort || '/',
+          s.behaviour || '/',
+          s.attendance || '/'
+        ])
+      : [[
+          {
+            content: '/ (No subject grades recorded for this student)',
+            colSpan: 5,
+            styles: { halign: 'center', fontStyle: 'italic', textColor: [148, 163, 184] }
+          }
+        ]];
+
+    doc.autoTable({
+      startY: cursorY,
+      margin: { left: marginLeft, right: marginRight, bottom: footerReserve },
+      head: [['Subject (Teacher)', 'Attainment Grade', 'Overall Effort', 'Behaviour', 'Attendance & Punctuality']],
+      body: tableBody,
+      theme: 'striped',
+      headStyles: {
+        fillColor: bisNavy,
+        textColor: [255, 255, 255],
+        fontStyle: 'bold',
+        fontSize: 8.5,
+        halign: 'center',
+        cellPadding: 2.8
+      },
+      bodyStyles: {
+        fontSize: 8.5,
+        textColor: [30, 41, 59],
+        halign: 'center',
+        cellPadding: 2.5
+      },
+      alternateRowStyles: {
+        fillColor: [248, 250, 252]
+      },
+      columnStyles: {
+        0: { halign: 'left', cellWidth: 'auto' },
+        1: { fontStyle: 'bold', cellWidth: 28 },
+        2: { cellWidth: 25 },
+        3: { cellWidth: 24 },
+        4: { cellWidth: 36 }
+      },
+      didParseCell: function (data) {
+        if (data.column.index === 0) {
+          data.cell.styles.halign = 'left';
+        }
+      }
+    });
+
+    // 6. ALWAYS start Subject & Form Tutor Comments on the NEXT page
+    doc.addPage();
+    cursorY = 16;
+
+    function ensureSpace(neededHeight) {
+      if (cursorY + neededHeight > maxBodyY) {
+        doc.addPage();
+        cursorY = 16;
+      }
+    }
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(...bisNavy);
+    doc.text('SUBJECT & FORM TUTOR COMMENTS', marginLeft, cursorY);
+    doc.setDrawColor(...bisNavy);
+    doc.setLineWidth(0.45);
+    doc.line(marginLeft, cursorY + 1.8, pageWidth - marginRight, cursorY + 1.8);
+    cursorY += 7;
+
+    if (student.subjects.length === 0 && student.tutorReports.length === 0) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(8.8);
+      doc.setTextColor(148, 163, 184);
+      doc.text('/ (No subject or form tutor comments recorded)', marginLeft, cursorY + 3);
+      cursorY += 10;
+    }
+
+    // Render each Subject Comment Card (General Comment -> Subject Report -> Target Comment)
+    student.subjects.forEach(subj => {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+
+      const genVal = subj.generalComment || '/';
+      const showGenBox = includeEmptyGeneralCheck.checked || genVal !== '/';
+
+      const genLines = showGenBox ? doc.splitTextToSize(genVal, contentWidth - 12) : [];
+      const repLines = doc.splitTextToSize(subj.report || '/', contentWidth - 8);
+      const tgtLines = doc.splitTextToSize(subj.target || '/', contentWidth - 12);
+
+      const headerH = 7;
+      const genSectionH = showGenBox ? (genLines.length * 4.0 + 7.5) : 0;
+      const repSectionH = 5 + repLines.length * 4.0 + 2;
+      const tgtSectionH = 5 + tgtLines.length * 4.0 + 3;
+      const totalCardH = headerH + genSectionH + repSectionH + tgtSectionH + 3.5;
+
+      ensureSpace(totalCardH + 3);
+
+      // Card outer border
+      doc.setDrawColor(203, 213, 225);
+      doc.setLineWidth(0.35);
+      doc.roundedRect(marginLeft, cursorY, contentWidth, totalCardH, 1.5, 1.5, 'S');
+
+      // Card Header bar
+      doc.setFillColor(238, 242, 255);
+      doc.rect(marginLeft, cursorY, contentWidth, headerH, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.8);
+      doc.setTextColor(...bisNavy);
+      doc.text(`${subj.subject} (${subj.teacher})`, marginLeft + 3.5, cursorY + 4.8);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.6);
+      doc.setTextColor(51, 65, 85);
+      const metricsStr = `Grade: ${subj.grade}  |  Effort: ${subj.effort}  |  Behaviour: ${subj.behaviour}  |  Attendance: ${subj.attendance}`;
+      doc.text(metricsStr, pageWidth - marginRight - 3.5, cursorY + 4.8, { align: 'right' });
+
+      let innerY = cursorY + headerH + 3.5;
+
+      // Per-subject General Comment box BEFORE Subject Report & Target Comment
+      if (showGenBox) {
+        const genBoxH = genLines.length * 4.0 + 6.5;
+        doc.setFillColor(248, 250, 252);
+        doc.rect(marginLeft + 3.5, innerY - 1.5, contentWidth - 7, genBoxH, 'F');
+        doc.setFillColor(...bisNavy);
+        doc.rect(marginLeft + 3.5, innerY - 1.5, 1.2, genBoxH, 'F');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(...bisNavy);
+        doc.text('GENERAL COMMENT', marginLeft + 6.5, innerY + 2.3);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.5);
+        doc.setTextColor(30, 41, 59);
+        doc.text(genLines, marginLeft + 6.5, innerY + 6.2);
+
+        innerY += genBoxH + 2.5;
+      } else {
+        innerY += 1;
+      }
+
+      // Subject Report label + text
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...bisNavy);
+      doc.text('SUBJECT REPORT', marginLeft + 3.5, innerY);
+      innerY += 4;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text(repLines, marginLeft + 3.5, innerY);
+      innerY += repLines.length * 4.0 + 2;
+
+      // Target box
+      const tgtBoxH = tgtLines.length * 4.0 + 6.5;
+      doc.setFillColor(255, 251, 235);
+      doc.rect(marginLeft + 3.5, innerY - 1.5, contentWidth - 7, tgtBoxH, 'F');
+      doc.setFillColor(...bisGold);
+      doc.rect(marginLeft + 3.5, innerY - 1.5, 1.2, tgtBoxH, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...bisNavy);
+      doc.text('TARGET COMMENT', marginLeft + 6.5, innerY + 2.3);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text(tgtLines, marginLeft + 6.5, innerY + 6.2);
+
+      cursorY += totalCardH + 4;
+    });
+
+    // Render Form Tutor Report Card(s)
+    student.tutorReports.forEach(tut => {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      const commLines = doc.splitTextToSize(tut.comment || '/', contentWidth - 8);
+      const tgtLines = doc.splitTextToSize(tut.target || '/', contentWidth - 12);
+
+      const headerH = 7;
+      const commSectionH = 5 + commLines.length * 4.0 + 2;
+      const tgtSectionH = 5 + tgtLines.length * 4.0 + 3;
+      const totalCardH = headerH + commSectionH + tgtSectionH + 3;
+
+      ensureSpace(totalCardH + 3);
+
+      doc.setDrawColor(...bisNavy);
+      doc.setLineWidth(0.45);
+      doc.roundedRect(marginLeft, cursorY, contentWidth, totalCardH, 1.5, 1.5, 'S');
+
+      doc.setFillColor(...bisNavy);
+      doc.rect(marginLeft, cursorY, contentWidth, headerH, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.8);
+      doc.setTextColor(255, 255, 255);
+      doc.text(`FORM TUTOR REPORT (${tut.teacher})`, marginLeft + 3.5, cursorY + 4.8);
+
+      doc.setTextColor(...bisGold);
+      doc.setFontSize(8);
+      doc.text(`Form: ${student.form || '/'}`, pageWidth - marginRight - 3.5, cursorY + 4.8, { align: 'right' });
+
+      let innerY = cursorY + headerH + 4.5;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...bisNavy);
+      doc.text('FORM TUTOR COMMENT', marginLeft + 3.5, innerY);
+      innerY += 4;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text(commLines, marginLeft + 3.5, innerY);
+      innerY += commLines.length * 4.0 + 2;
+
+      const tgtBoxH = tgtLines.length * 4.0 + 6.5;
+      doc.setFillColor(255, 251, 235);
+      doc.rect(marginLeft + 3.5, innerY - 1.5, contentWidth - 7, tgtBoxH, 'F');
+      doc.setFillColor(...bisGold);
+      doc.rect(marginLeft + 3.5, innerY - 1.5, 1.2, tgtBoxH, 'F');
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(...bisNavy);
+      doc.text('FORM TUTOR TARGET COMMENT', marginLeft + 6.5, innerY + 2.3);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor(30, 41, 59);
+      doc.text(tgtLines, marginLeft + 6.5, innerY + 6.2);
+
+      cursorY += totalCardH + 4;
+    });
+
+    // 7. Optional Right-Aligned Signature Image at the end of each PDF
+    if (signatureDataUrl && signatureDimensions.width > 0) {
+      const maxSigWidth = 55;
+      const maxSigHeight = 20;
+      const sigRatio = Math.min(maxSigWidth / signatureDimensions.width, maxSigHeight / signatureDimensions.height);
+      const sigW = signatureDimensions.width * sigRatio;
+      const sigH = signatureDimensions.height * sigRatio;
+      const sigLabel = previewSignatureLabel.innerText.trim();
+      const totalSigBlockH = sigH + (sigLabel ? 7 : 2);
+
+      ensureSpace(totalSigBlockH + 4);
+      cursorY += 3;
+
+      const rightX = pageWidth - marginRight;
+      const sigX = rightX - sigW;
+
+      doc.addImage(signatureDataUrl, sigX, cursorY, sigW, sigH);
+      cursorY += sigH + 1.5;
+
+      if (sigLabel) {
+        const lineW = Math.max(sigW, 48);
+        doc.setDrawColor(100, 116, 139);
+        doc.setLineWidth(0.35);
+        doc.line(rightX - lineW, cursorY, rightX, cursorY);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        doc.setTextColor(...bisNavy);
+        doc.text(sigLabel, rightX, cursorY + 4, { align: 'right' });
+        cursorY += 6;
+      }
+    }
+
+    // 8. Stamp Footer on EVERY page of the PDF
+    const totalPages = doc.internal.getNumberOfPages();
+    for (let p = 1; p <= totalPages; p++) {
+      doc.setPage(p);
+      doc.setFontSize(8.2);
+
+      if (mode === 'split') {
+        const leftLines = footerLeftInput.value.split('\n');
+        const rightLines = footerRightInput.value.split('\n');
+        const maxLines = Math.max(leftLines.length, rightLines.length, 1);
+
+        const footerHeight = maxLines * footerLineHeight + 6;
+        const footerTopY = pageHeight - 10 - footerHeight;
+
+        doc.setDrawColor(...bisNavy);
+        doc.setLineWidth(0.45);
+        doc.line(marginLeft, footerTopY, pageWidth - marginRight, footerTopY);
+
+        const textStartY = footerTopY + 4.5;
+        const rightX = pageWidth - marginRight;
+
+        leftLines.forEach((line, idx) => {
+          doc.setFont('helvetica', idx === 0 ? 'bold' : 'normal');
+          doc.setTextColor(...(idx === 0 ? bisNavy : slateText));
+          doc.text(line, marginLeft, textStartY + idx * footerLineHeight);
+        });
+
+        rightLines.forEach((line, idx) => {
+          const isEmail = line.includes('@');
+          doc.setFont('helvetica', isEmail ? 'bold' : 'normal');
+          doc.setTextColor(...(isEmail ? bisNavy : slateText));
+          doc.text(line, rightX, textStartY + idx * footerLineHeight, { align: 'right' });
+        });
+      } else {
+        const centerLines = footerCenterInput.value.split('\n');
+        const maxLines = Math.max(centerLines.length, 1);
+
+        const footerHeight = maxLines * footerLineHeight + 6;
+        const footerTopY = pageHeight - 10 - footerHeight;
+
+        doc.setDrawColor(...bisNavy);
+        doc.setLineWidth(0.45);
+        doc.line(marginLeft, footerTopY, pageWidth - marginRight, footerTopY);
+
+        const textStartY = footerTopY + 4.5;
+        const centerX = pageWidth / 2;
+
+        centerLines.forEach((line, idx) => {
+          const isHighlight = idx === 0 || line.includes('@');
+          doc.setFont('helvetica', isHighlight ? 'bold' : 'normal');
+          doc.setTextColor(...(isHighlight ? bisNavy : slateText));
+          doc.text(line, centerX, textStartY + idx * footerLineHeight, { align: 'center' });
+        });
+      }
+    }
+
+    return doc;
+  }
+
+  function sanitizeFilename(name) {
+    return name.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim() || 'Student_Report';
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function showAlert(message, type) {
+    statusAlert.textContent = message;
+    statusAlert.className = `alert-box ${type}`;
+  }
+</script>
+
+</body>
+</html>
