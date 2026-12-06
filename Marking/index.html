@@ -45,18 +45,20 @@ textarea.ed{position:absolute;z-index:5;width:200px;min-height:50px;font:13px sy
 <div id="tools"></div>
 <div id="view"><div id="empty"><h2>Upload a student script</h2><p>Choose a PDF, then mark with ticks, crosses, mark circles, examiner abbreviations, highlights, pen and comments. Download the annotated PDF when finished.</p></div></div>
 <aside id="side">
-<h3>Total mark</h3><div><span class="tot" id="tot">0</span> <span id="of"></span></div>
-<div style="color:var(--mu);font-size:12px">Ticks: <b id="tk">0</b> · Circled marks: <b id="cm">0</b></div><label><input type="checkbox" id="ct" checked> Count ticks as marks</label><br><label><input type="checkbox" id="ov"> Override total</label> <input id="ovv" type="number" style="width:70px">
-<h3>Marking rules</h3><ul style="margin:0;padding-left:16px;font-size:12px;color:var(--mu)"><li>One tick per mark awarded.</li><li>BOD must have a tick (added for you).</li><li>No response: NR, not zero, plus SEEN (added for you).</li><li>Every part question and blank page needs SEEN (use the SEEN button on each page).</li></ul><h3>Overall comment (added to page 1)</h3>
+<h3>Total mark</h3><div><span class="tot" id="tot">0</span> <span id="of"></span></div><div id="gr" style="font-weight:700;font-size:16px;color:#15803d"></div>
+<div style="color:var(--mu);font-size:12px">Ticks: <b id="tk">0</b> · Circled marks: <b id="cm">0</b></div><label><input type="checkbox" id="ct" checked> Count ticks as marks</label><div style="font-size:11px;color:var(--mu)">Off: ticks are only symbols, no points.</div><br><label><input type="checkbox" id="ov"> Override total</label> <input id="ovv" type="number" style="width:70px">
+<h3>Report details</h3><input id="pap" placeholder="Paper / component" style="width:100%;margin-bottom:4px"><input id="exm" placeholder="Examiner name" style="width:100%"><h3>Grade boundaries (% of max)</h3><div id="gb"></div><div style="font-size:11px;color:var(--mu)">Editable: set to match the official boundaries. A Level has no F or G.</div><h3>Marking rules</h3><ul style="margin:0;padding-left:16px;font-size:12px;color:var(--mu)"><li>One tick per mark awarded.</li><li>BOD must have a tick (added for you).</li><li>No response: NR, not zero, plus SEEN (added for you).</li><li>Every part question and blank page needs SEEN (use the SEEN button on each page).</li></ul><h3>Overall comment (added to page 1)</h3>
 <textarea id="gen" rows="4" style="width:100%" placeholder="e.g. Good method; show units."></textarea>
-<h3>Comments</h3><div id="cl"></div>
+<h3>Areas of Strength (one bullet per line)</h3><textarea id="str" rows="4" style="width:100%" placeholder="Clear working shown
+Good use of key terms"></textarea><h3>Areas for Growth (one bullet per line)</h3><textarea id="grw" rows="4" style="width:100%" placeholder="Check units
+Explain each step"></textarea><div style="font-size:11px;color:var(--mu)">Left empty, a section is left out of the report.</div><h3>Comments on script</h3><div id="cl"></div>
 <h3>Shortcuts</h3><div style="font-size:12px;color:var(--mu);line-height:1.7"><b>T</b> tick · <b>X</b> cross · <b>L</b> λ omitted · <b>G</b> irrelevant · <b>W</b> incorrect · <b>H</b> highlight · <b>M</b> mark box · <b>C</b> comment · <b>B</b> box · <b>P</b> pen · <b>E</b> eraser<br><b>1–0</b> stamps: TV, REP, NE, BOD, NBOD, NAQ, SEEN, FT, I, NR<br><b>S</b> SEEN on page under cursor · <b>R</b> / <b>Shift+R</b> rotate that page · <b>U</b> or <b>Ctrl+Z</b> undo · <b>+</b> / <b>−</b> zoom</div>
 </aside>
 </main>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const $=id=>document.getElementById(id);
-const S={pdf:null,bytes:null,name:"script.pdf",scale:1.2,tool:"tick",ann:{},pages:[],hist:[],rot:{},val:1};
+const S={pdf:null,bytes:null,name:"script.pdf",scale:1.2,tool:"tick",ann:{},pages:[],hist:[],rot:{},pmax:{},mx:0,val:1};
 const STAMPS=["TV","REP","NE","BOD","NBOD","NAQ","SEEN","FT","I","NR"];
 const STT={TV:"Too vague",REP:"Repeats a point already credited",NE:"Not enough",BOD:"Benefit of doubt (a tick is added automatically)",NBOD:"No benefit of doubt",NAQ:"Not answered question",SEEN:"Seen: blank page or part question with nothing written",FT:"Follow-through: error already penalised",I:"Section of answer ignored",NR:"No response (SEEN is added automatically)"};
 const KM={t:"tick",x:"cross",l:"carat",g:"zig",w:"wave",h:"hl",m:"mark",c:"comment",b:"box",p:"pen",e:"erase"};
@@ -66,7 +68,7 @@ const tb=$("tools");
 function mk(){tb.innerHTML="";let h=document.createElement("h4");h.textContent="Tools";tb.append(h);
 tools.forEach(([k,l,tt])=>{const b=document.createElement("button");b.textContent=l;b.title=(tt||"")+" ["+(Object.keys(KM).find(q=>KM[q]===k)||"").toUpperCase()+"]";b.className=S.tool===k?"on":"";b.onclick=()=>{S.tool=k;mk()};tb.append(b)});
 h=document.createElement("h4");h.textContent="Mark value";tb.append(h);
-const i=document.createElement("input");i.type="number";i.step="0.5";i.value=S.val;i.oninput=()=>S.val=parseFloat(i.value)||0;tb.append(i);
+const i=document.createElement("input");i.type="number";i.step="0.5";i.value=S.val;i.oninput=()=>S.val=parseFloat(i.value)||0;tb.append(i);const i2=document.createElement("input");i2.type="number";i2.placeholder="out of (e.g. 3)";i2.value=S.mx||"";i2.oninput=()=>S.mx=parseFloat(i2.value)||0;tb.append(i2);
 h=document.createElement("h4");h.textContent="Examiner stamps";tb.append(h);
 const g=document.createElement("div");g.className="sg";STAMPS.forEach(s=>{const b=document.createElement("button");b.textContent=s;b.title=STT[s]+" ["+(STAMPS.indexOf(s)+1)%10+"]";b.className=S.tool==="st:"+s?"on":"";b.onclick=()=>{S.tool="st:"+s;mk()};g.append(b)});tb.append(g)}
 mk();
@@ -77,7 +79,7 @@ async function render(){const v=$("view");v.innerHTML="";S.pages=[];$("zl").text
 for(let n=1;n<=S.pdf.numPages;n++){const w=document.createElement("div");w.className="pw";v.append(w);S.pages[n]={w};await renderPage(n)}summ()}
 async function renderPage(n){const P=S.pages[n],w=P.w;w.innerHTML="";const p=await S.pdf.getPage(n),vp=p.getViewport({scale:S.scale,rotation:(p.rotate+(S.rot[n]||0))%360});
 const c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;const o=document.createElement("canvas");o.className="ov";o.width=vp.width;o.height=vp.height;
-const bar=document.createElement("div");bar.className="rb";[["⟲",-90,"Rotate page left"],["⟳",90,"Rotate page right"]].forEach(([l,d,t])=>{const b=document.createElement("button");b.textContent=l;b.title=t;b.onclick=()=>rot(n,d);bar.append(b)});const sb=document.createElement("button");sb.textContent="SEEN";sb.title="Stamp SEEN on this page (blank pages)";sb.onclick=()=>push(n,{t:"st",x:.5,y:.05,v:"SEEN"});bar.prepend(sb);
+const bar=document.createElement("div");bar.className="rb";[["⟲",-90,"Rotate page left"],["⟳",90,"Rotate page right"]].forEach(([l,d,t])=>{const b=document.createElement("button");b.textContent=l;b.title=t;b.onclick=()=>rot(n,d);bar.append(b)});const sb=document.createElement("button");sb.textContent="SEEN";sb.title="Stamp SEEN on this page (blank pages)";sb.onclick=()=>push(n,{t:"st",x:.5,y:.05,v:"SEEN"});bar.prepend(sb);const mi=document.createElement("input");mi.type="number";mi.placeholder="max";mi.title="Max marks available on this page";mi.value=S.pmax[n]||"";mi.style.cssText="width:58px;padding:2px 4px";mi.oninput=()=>{S.pmax[n]=parseFloat(mi.value)||0;summ()};bar.prepend(mi);
 w.append(c,o,bar);await p.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;P.o=o;P.W=vp.width;P.H=vp.height;wire(n);draw(n)}
 function tr(a,d){const f=d>0?(x,y)=>[1-y,x]:(x,y)=>[y,1-x];
 if(a.p){a.p=a.p.map(q=>f(q[0],q[1]))}
@@ -90,11 +92,11 @@ $("zi").onclick=()=>{if(S.pdf){S.scale=Math.min(3,S.scale+.2);render()}};
 $("zo").onclick=()=>{if(S.pdf){S.scale=Math.max(.6,S.scale-.2);render()}};
 function A(n){return S.ann[n]||(S.ann[n]=[])}
 function wrap(t,max,m){const out=[];t.split("\n").forEach(par=>{let l="";par.split(" ").forEach(w=>{const x=l?l+" "+w:w;if(m(x)>max&&l){out.push(l);l=w}else l=x});out.push(l)});return out}
-const RED="#dc2626";
+const RED="#dc2626",GRN="#15803d";
 function draw(n){const P=S.pages[n];if(!P||!P.o)return;const g=P.o.getContext("2d"),{W,H}=P;g.clearRect(0,0,W,H);
 (S.ann[n]||[]).forEach(a=>{g.save();g.strokeStyle=RED;g.fillStyle=RED;g.lineWidth=2.5;g.lineCap=g.lineJoin="round";const x=a.x*W,y=a.y*H;
 if(SH[a.t]){SH[a.t].forEach(pl=>{g.beginPath();pl.forEach((q,i)=>i?g.lineTo(x+q[0],y+q[1]):g.moveTo(x+q[0],y+q[1]));g.stroke()})}
-else if(a.t==="mark"){g.font="bold 15px system-ui";g.textAlign="center";g.textBaseline="middle";const w=Math.max(g.measureText(String(a.v)).width+14,30);g.lineWidth=1.8;g.strokeRect(x-w/2,y-13,w,26);g.fillText(a.v,x,y+1)}
+else if(a.t==="mark"){const tx=a.m?a.v+"/"+a.m:String(a.v),ok=a.m&&parseFloat(a.v)>=parseFloat(a.m);g.font="bold 15px system-ui";g.textAlign="center";g.textBaseline="middle";const w=Math.max(g.measureText(tx).width+14,30);if(ok){g.fillStyle="#dcfce7";g.fillRect(x-w/2,y-13,w,26);g.strokeStyle=GRN;g.fillStyle=GRN}g.lineWidth=1.8;g.strokeRect(x-w/2,y-13,w,26);g.fillText(tx,x,y+1)}
 else if(a.t==="st"){g.font="bold 15px system-ui";g.textAlign="center";g.textBaseline="middle";const w=Math.max(g.measureText(a.v).width+14,30);g.lineWidth=1.6;g.strokeRect(x-w/2,y-13,w,26);g.fillText(a.v,x,y+1)}
 else if(a.t==="hl"){g.fillStyle="rgba(250,204,21,.4)";g.fillRect(x,y,a.w*W,a.h*H)}
 else if(a.t==="box"){g.lineWidth=2;g.strokeRect(x,y,a.w*W,a.h*H)}
@@ -102,9 +104,7 @@ else if(a.t==="pen"){g.beginPath();a.p.forEach((q,i)=>i?g.lineTo(q[0]*W,q[1]*H):
 else if(a.t==="comment"){g.font="13px system-ui";const ls=wrap(a.v,a.w*W-12,s=>g.measureText(s).width);const h=ls.length*16+10;
 g.fillStyle="#ffffff";g.strokeStyle=RED;g.lineWidth=1.5;g.fillRect(x,y,a.w*W,h);g.strokeRect(x,y,a.w*W,h);g.fillStyle=RED;g.textBaseline="top";ls.forEach((l,i)=>g.fillText(l,x+6,y+5+i*16))}
 g.restore()});
-const tk=(S.ann[n]||[]).filter(a=>a.t==="tick").length;
-if(tk){g.save();g.font="bold 15px system-ui";g.textAlign="center";g.textBaseline="middle";const s=String(tk),w=Math.max(g.measureText(s).width+14,30);
-g.fillStyle="#fff";g.fillRect(W-12-w,H-38,w,26);g.strokeStyle=RED;g.fillStyle=RED;g.lineWidth=1.8;g.strokeRect(W-12-w,H-38,w,26);g.fillText(s,W-12-w/2,H-24);g.restore()}}
+const pb=pbox(n);if(pb){g.save();g.font="bold 15px system-ui";g.textAlign="center";g.textBaseline="middle";const w=Math.max(g.measureText(pb.txt).width+14,30),c=pb.full?GRN:RED;g.fillStyle=pb.full?"#dcfce7":"#fff";g.fillRect(W-12-w,H-38,w,26);g.strokeStyle=c;g.fillStyle=c;g.lineWidth=1.8;g.strokeRect(W-12-w,H-38,w,26);g.fillText(pb.txt,W-12-w/2,H-24);g.restore()}}
 function hit(n,px,py){let best=null,bd=40/S.pages[n].W;const{W,H}=S.pages[n];
 (S.ann[n]||[]).forEach(a=>{let d;if(a.w!==undefined){const inx=px>=a.x&&px<=a.x+a.w,iny=py>=a.y&&py<=a.y+(a.h||.06);d=inx&&iny?0:9}
 else if(a.p){d=Math.min(...a.p.map(q=>Math.hypot(q[0]-px,q[1]-py)))}else d=Math.hypot(a.x-px,a.y-py);if(d<bd){bd=d;best=a}});return best}
@@ -112,7 +112,7 @@ function wire(n){const o=S.pages[n].o;let st=null,cur=null;
 const pt=e=>{const r=o.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
 o.onpointerenter=()=>{S.cur=n};o.onpointerdown=e=>{e.preventDefault();const[x,y]=pt(e),t=S.tool;
 if(SH[t]){push(n,{t,x,y})}
-else if(t==="mark"){push(n,{t:"mark",x,y,v:String(S.val)})}
+else if(t==="mark"){push(n,{t:"mark",x,y,v:String(S.val),m:S.mx||0})}
 else if(t.startsWith("st:")){const v=t.slice(3),W=S.pages[n].W;push(n,{t:"st",x,y,v});if(v==="BOD")push(n,{t:"tick",x:x+56/W,y});if(v==="NR")push(n,{t:"st",x:x+80/W,y,v:"SEEN"})}
 else if(t==="erase"){const a=hit(n,x,y);if(a){S.ann[n]=A(n).filter(q=>q!==a);S.hist.push({n,del:a});draw(n);summ()}}
 else if(t==="comment"){editor(n,x,y)}
@@ -134,8 +134,16 @@ else if(k==="r"&&S.cur)rot(S.cur,e.shiftKey?-90:90);else if(k==="s"&&S.cur)push(
 else if(k==="+"||k==="=")$("zi").click();else if(k==="-")$("zo").click()};
 function cnt(){let k=0,m=0;Object.values(S.ann).forEach(l=>l.forEach(a=>{if(a.t==="tick")k++;if(a.t==="mark")m+=parseFloat(a.v)||0}));return[k,m]}
 function total(){if($("ov").checked)return parseFloat($("ovv").value)||0;const[k,m]=cnt();return m+($("ct").checked?k:0)}
-function pct(){const m=parseFloat($("maxm").value);return m>0?Math.round(total()/m*1000)/10:0}
-function summ(){$("tot").textContent=total();{const[k,m]=cnt();$("tk").textContent=k;$("cm").textContent=m}$("of").textContent=$("maxm").value?"/ "+$("maxm").value+" ("+pct()+"%)":"";
+function pagePts(n){return(S.ann[n]||[]).reduce((q,a)=>q+(a.t==="tick"&&$("ct").checked?1:0)+(a.t==="mark"?parseFloat(a.v)||0:0),0)}
+function pbox(n){const pts=pagePts(n),mx=S.pmax[n]||0;if(!pts&&!mx)return null;return{txt:mx?pts+"/"+mx:String(pts),full:mx>0&&pts>=mx}}
+function maxEff(){const m=parseFloat($("maxm").value);if(m>0)return m;let q=0;Object.values(S.pmax).forEach(v=>q+=v||0);return q}
+function pct(){const m=maxEff();return m>0?Math.round(total()/m*1000)/10:0}
+const GB=[[["A*",90],["A",80],["B",70],["C",60],["D",50],["E",40],["F",30],["G",20]],[["A*",90],["A",80],["B",70],["C",60],["D",50],["E",40]]];
+function gbT(){return GB[$("lvl").selectedIndex]}
+function gbUI(){const d=$("gb");d.innerHTML="";gbT().forEach(g=>{const l=document.createElement("label");l.style.cssText="display:inline-block;width:50%;font-size:12px";l.append(g[0]+" ≥ ");const i=document.createElement("input");i.type="number";i.value=g[1];i.style.width="52px";i.oninput=()=>{g[1]=parseFloat(i.value)||0;summ()};l.append(i,"%");d.append(l)})}
+function grade(){const p=pct();for(const g of gbT())if(p>=g[1])return g[0];return"U"}
+$("lvl").onchange=()=>{gbUI();summ()};
+function summ(){$("tot").textContent=total();{const[k,m]=cnt();$("tk").textContent=k;$("cm").textContent=m}{const mx=maxEff();$("of").textContent=mx?"/ "+mx+" ("+pct()+"%)":"";$("gr").textContent=mx?"Grade: "+grade():""}S.pages.forEach((P,n)=>draw(n));
 const c=$("cl");c.innerHTML="";Object.keys(S.ann).forEach(n=>S.ann[n].filter(a=>a.t==="comment").forEach(a=>{const d=document.createElement("div");d.textContent="p"+n+": "+a.v;d.onclick=()=>S.pages[n].w.scrollIntoView({behavior:"smooth"});c.append(d)}))}
 ["ct","ov","ovv","maxm"].forEach(i=>$(i).oninput=summ);
 async function saveFile(fn,out){let d=null;
@@ -155,20 +163,24 @@ const T=(s,x,y,size,font,color)=>{const p=M(x,y);pg.drawText(s,{x:p.x,y:p.y,size
 const Rc=(x,y,w,h,o)=>{const p=M(x,y+h);pg.drawRectangle({x:p.x,y:p.y,width:w,height:h,rotate:rot,...o})};
 (S.ann[n]||[]).forEach(a=>{const x=a.x*dw,y=a.y*dh;
 if(SH[a.t]){SH[a.t].forEach(pl=>{for(let j=1;j<pl.length;j++)L(x+pl[j-1][0]*u,y+pl[j-1][1]*u,x+pl[j][0]*u,y+pl[j][1]*u)})}
-else if(a.t==="mark"){const s=clean(String(a.v)),tw=F.widthOfTextAtSize(s,15*u),w=Math.max(tw+14*u,30*u);Rc(x-w/2,y-13*u,w,26*u,{borderColor:red,borderWidth:1.6});T(s,x-tw/2,y+5*u,15*u,F,red)}
+else if(a.t==="mark"){const s=clean(a.m?a.v+"/"+a.m:String(a.v)),ok=a.m&&parseFloat(a.v)>=parseFloat(a.m),c=ok?rgb(.08,.5,.24):red,tw=F.widthOfTextAtSize(s,15*u),w=Math.max(tw+14*u,30*u);Rc(x-w/2,y-13*u,w,26*u,{color:ok?rgb(.86,.99,.91):rgb(1,1,1),borderColor:c,borderWidth:1.6});T(s,x-tw/2,y+5*u,15*u,F,c)}
 else if(a.t==="st"){const s=clean(a.v),tw=F.widthOfTextAtSize(s,14*u),w=Math.max(tw+14*u,30*u);Rc(x-w/2,y-13*u,w,26*u,{borderColor:red,borderWidth:1.4});T(s,x-tw/2,y+5*u,14*u,F,red)}
 else if(a.t==="hl"){Rc(x,y,a.w*dw,a.h*dh,{color:rgb(.98,.8,.08),opacity:.4})}
 else if(a.t==="box"){Rc(x,y,a.w*dw,a.h*dh,{borderColor:red,borderWidth:1.6})}
 else if(a.t==="pen"){for(let j=1;j<a.p.length;j++)L(a.p[j-1][0]*dw,a.p[j-1][1]*dh,a.p[j][0]*dw,a.p[j][1]*dh,1.8)}
 else if(a.t==="comment"){const fs=13*u,ls=wrap(clean(a.v),a.w*dw-10*u,q=>R.widthOfTextAtSize(q,fs)),h=ls.length*16*u+10*u;
 Rc(x,y,a.w*dw,h,{color:rgb(1,1,1),borderColor:red,borderWidth:1});ls.forEach((l,j)=>T(l,x+6*u,y+(17+j*16)*u,fs,R,red))}});
-const tk=(S.ann[n]||[]).filter(a=>a.t==="tick").length;
-if(tk){const s=String(tk),tw=F.widthOfTextAtSize(s,15*u),w=Math.max(tw+14*u,30*u);Rc(dw-12*u-w,dh-38*u,w,26*u,{color:rgb(1,1,1),borderColor:red,borderWidth:1.6});T(s,dw-12*u-w/2-tw/2,dh-20*u,15*u,F,red)}
-if(n===1){const tt=total(),m=$("maxm").value,s="Total: "+tt+(m?" / "+m+" ("+pct()+"%)":"");
-const gl=$("gen").value.trim()?wrap(clean($("gen").value),dw-60,q=>R.widthOfTextAtSize(q,11)):[];const bh=26+gl.length*14;
-Rc(20,20,dw-40,bh,{color:rgb(1,1,1),borderColor:red,borderWidth:1.2,opacity:.92});
-T(clean(s+"   ("+$("lvl").value+($("stu").value?" - "+$("stu").value:"")+")"),28,38,14,F,red);
-gl.forEach((l,j)=>T(l,28,54+j*14,11,R,dk))}
+const pb=pbox(n);if(pb){const s=pb.txt,tw=F.widthOfTextAtSize(s,15*u),w=Math.max(tw+14*u,30*u),c=pb.full?rgb(.08,.5,.24):red;Rc(dw-12*u-w,dh-38*u,w,26*u,{color:pb.full?rgb(.86,.99,.91):rgb(1,1,1),borderColor:c,borderWidth:1.6});T(s,dw-12*u-w/2-tw/2,dh-20*u,15*u,F,c)}
+
 pg.setRotation(degrees(t))});
+{const tt=total(),mx=maxEff(),pc=pct(),gr=mx?grade():"",BLK=rgb(.1,.1,.1);let idx=0,cp=doc.insertPage(0,[595.28,841.89]),y=750;
+cp.drawRectangle({x:0,y:775,width:595.28,height:67,color:red});cp.drawText("EXAMINER'S MARKING REPORT",{x:36,y:808,size:20,font:F,color:rgb(1,1,1)});cp.drawText(clean($("lvl").value),{x:36,y:788,size:12,font:R,color:rgb(1,1,1)});
+const ln=(q,o={})=>{const size=o.size||11,f=o.bold?F:R;wrap(clean(q),o.w||520,z=>f.widthOfTextAtSize(z,size)).forEach((l,li)=>{y-=size+5;if(y<60){cp=doc.insertPage(++idx,[595.28,841.89]);y=800}cp.drawText(l,{x:o.x||36,y,size,font:f,color:o.c||BLK});if(o.b&&li===0)cp.drawCircle({x:(o.x||36)-9,y:y+3.5,size:2,color:BLK})})};
+ln("Candidate: "+($("stu").value||"-"));ln("Paper / component: "+($("pap").value||"-"));ln("Examiner: "+($("exm").value||"-"));ln("Script: "+S.name);ln("Date: "+new Date().toLocaleDateString("en-GB"));
+y-=10;cp.drawRectangle({x:36,y:y-70,width:523,height:70,borderColor:red,borderWidth:1.5,color:rgb(1,1,1)});
+cp.drawText("Total: "+tt+(mx?" / "+mx:""),{x:50,y:y-30,size:22,font:F,color:red});cp.drawText(clean((mx?pc+"%":"")+(gr?"      Grade: "+gr:"")),{x:50,y:y-56,size:16,font:F,color:red});y-=78;
+y-=10;ln("General comment",{bold:true,size:13});ln($("gen").value.trim()||"-");
+[["Areas of Strength","str"],["Areas for Growth","grw"]].forEach(([h,id])=>{const it=$(id).value.split("\n").map(q=>q.trim()).filter(Boolean);if(it.length){y-=10;ln(h,{bold:true,size:13});it.forEach(q=>ln(q,{x:52,w:500,b:1}))}});
+y-=12;ln("Grade boundaries used (% of max): "+gbT().map(g=>g[0]+" "+g[1]).join(", "),{size:9,c:rgb(.4,.4,.4)})}
 await saveFile(S.name.replace(/\.pdf$/i,"")+"-marked.pdf",await doc.save())}catch(e){alert("Could not save: "+(e&&e.message||e))}};
-</script></body></html>
+gbUI();summ();</script></body></html>
