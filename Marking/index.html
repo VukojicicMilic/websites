@@ -51,7 +51,7 @@ textarea.ed{position:absolute;z-index:5;width:200px;min-height:50px;font:13px sy
 <textarea id="gen" rows="4" style="width:100%" placeholder="e.g. Good method; show units."></textarea>
 <h3>Areas of Strength (one bullet per line)</h3><textarea id="str" rows="4" style="width:100%" placeholder="Clear working shown
 Good use of key terms"></textarea><h3>Areas for Growth (one bullet per line)</h3><textarea id="grw" rows="4" style="width:100%" placeholder="Check units
-Explain each step"></textarea><div style="font-size:11px;color:var(--mu)">Left empty, a section is left out of the report.</div><h3>Comments on script</h3><div id="cl"></div>
+Explain each step"></textarea><div style="font-size:11px;color:var(--mu)">Left empty, a section is left out of the report.</div><h3>Comments on script (click to edit)</h3><div id="cl"></div>
 <h3>Shortcuts</h3><div style="font-size:12px;color:var(--mu);line-height:1.7"><b>T</b> tick · <b>X</b> cross · <b>L</b> λ omitted · <b>G</b> irrelevant · <b>W</b> incorrect · <b>H</b> highlight · <b>M</b> mark box · <b>C</b> comment · <b>B</b> box · <b>P</b> pen · <b>E</b> eraser<br><b>1–0</b> stamps: TV, REP, NE, BOD, NBOD, NAQ, SEEN, FT, I, NR<br><b>S</b> SEEN on page under cursor · <b>R</b> / <b>Shift+R</b> rotate that page · <b>U</b> or <b>Ctrl+Z</b> undo · <b>+</b> / <b>−</b> zoom</div>
 </aside>
 </main>
@@ -106,7 +106,7 @@ g.fillStyle="#ffffff";g.strokeStyle=RED;g.lineWidth=1.5;g.fillRect(x,y,a.w*W,h);
 g.restore()});
 const pb=pbox(n);if(pb){g.save();g.font="bold 15px system-ui";g.textAlign="center";g.textBaseline="middle";const w=Math.max(g.measureText(pb.txt).width+14,30),c=pb.full?GRN:RED;g.fillStyle=pb.full?"#dcfce7":"#fff";g.fillRect(W-12-w,H-38,w,26);g.strokeStyle=c;g.fillStyle=c;g.lineWidth=1.8;g.strokeRect(W-12-w,H-38,w,26);g.fillText(pb.txt,W-12-w/2,H-24);g.restore()}}
 function hit(n,px,py){let best=null,bd=40/S.pages[n].W;const{W,H}=S.pages[n];
-(S.ann[n]||[]).forEach(a=>{let d;if(a.w!==undefined){const inx=px>=a.x&&px<=a.x+a.w,iny=py>=a.y&&py<=a.y+(a.h||.06);d=inx&&iny?0:9}
+(S.ann[n]||[]).forEach(a=>{let d;if(a.w!==undefined){const inx=px>=a.x&&px<=a.x+a.w,iny=py>=a.y&&py<=a.y+(a.h||(a.t==="comment"?(Math.ceil(a.v.length/28)*16+10)/H:.06));d=inx&&iny?0:9}
 else if(a.p){d=Math.min(...a.p.map(q=>Math.hypot(q[0]-px,q[1]-py)))}else d=Math.hypot(a.x-px,a.y-py);if(d<bd){bd=d;best=a}});return best}
 function wire(n){const o=S.pages[n].o;let st=null,cur=null;
 const pt=e=>{const r=o.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
@@ -115,17 +115,17 @@ if(SH[t]){push(n,{t,x,y})}
 else if(t==="mark"){push(n,{t:"mark",x,y,v:String(S.val),m:S.mx||0})}
 else if(t.startsWith("st:")){const v=t.slice(3),W=S.pages[n].W;push(n,{t:"st",x,y,v});if(v==="BOD")push(n,{t:"tick",x:x+56/W,y});if(v==="NR")push(n,{t:"st",x:x+80/W,y,v:"SEEN"})}
 else if(t==="erase"){const a=hit(n,x,y);if(a){S.ann[n]=A(n).filter(q=>q!==a);S.hist.push({n,del:a});draw(n);summ()}}
-else if(t==="comment"){editor(n,x,y)}
+else if(t==="comment"){const c=hit(n,x,y);editor(n,x,y,c&&c.t==="comment"?c:null)}
 else{st=[x,y];cur=t==="pen"?{t:"pen",x,y,p:[[x,y]]}:{t,x,y,w:0,h:0};A(n).push(cur);o.setPointerCapture(e.pointerId)}};
 o.onpointermove=e=>{if(!cur)return;const[x,y]=pt(e);if(cur.t==="pen")cur.p.push([x,y]);else{cur.x=Math.min(st[0],x);cur.y=Math.min(st[1],y);cur.w=Math.abs(x-st[0]);cur.h=Math.abs(y-st[1])}draw(n)};
 o.onpointerup=()=>{if(cur){S.hist.push({n,add:cur});cur=null;summ()}}}
 function push(n,a){A(n).push(a);S.hist.push({n,add:a});draw(n);summ()}
-function editor(n,x,y){const P=S.pages[n],ta=document.createElement("textarea");ta.className="ed";ta.placeholder="Type comment, Enter to save";
-ta.style.left=Math.min(x*P.W,P.W-210)+"px";ta.style.top=y*P.H+"px";P.w.append(ta);let done=false,ready=false;
-const fin=()=>{if(done)return;done=true;const v=ta.value.trim();ta.remove();if(v)push(n,{t:"comment",x,y,w:.28,v})};
-setTimeout(()=>{ta.focus();ready=true},60);
+function editor(n,x,y,ex){const P=S.pages[n],ta=document.createElement("textarea");ta.className="ed";ta.placeholder="Type comment, Enter to save";if(ex){ta.value=ex.v;x=ex.x;y=ex.y}
+ta.style.left=Math.max(0,Math.min(x*P.W,P.W-210))+"px";ta.style.top=y*P.H+"px";P.w.append(ta);let done=false,ready=false;
+const fin=()=>{if(done)return;done=true;const v=ta.value.trim();ta.remove();if(ex){if(v&&v!==ex.v){S.hist.push({n,edit:ex,old:ex.v});ex.v=v;draw(n);summ()}}else if(v)push(n,{t:"comment",x,y,w:.28,v})};
+setTimeout(()=>{ta.focus();if(ex)ta.setSelectionRange(ta.value.length,ta.value.length);ready=true},60);
 ta.onblur=()=>{if(ready)fin()};ta.onkeydown=k=>{if(k.key==="Enter"&&!k.shiftKey){k.preventDefault();fin()}if(k.key==="Escape"){ta.value="";fin()}}}
-function undo(){const h=S.hist.pop();if(!h)return;if(h.add)S.ann[h.n]=A(h.n).filter(q=>q!==h.add);else A(h.n).push(h.del);draw(h.n);summ()}
+function undo(){const h=S.hist.pop();if(!h)return;if(h.edit)h.edit.v=h.old;else if(h.add)S.ann[h.n]=A(h.n).filter(q=>q!==h.add);else A(h.n).push(h.del);draw(h.n);summ()}
 $("undo").onclick=undo;document.onkeydown=e=>{const tg=e.target.tagName;if(tg==="TEXTAREA"||tg==="INPUT"||tg==="SELECT")return;
 const k=e.key.toLowerCase();if((e.ctrlKey||e.metaKey)&&k==="z"){e.preventDefault();undo();return}
 if(e.ctrlKey||e.metaKey||e.altKey)return;
@@ -144,7 +144,7 @@ function gbUI(){const d=$("gb");d.innerHTML="";gbT().forEach(g=>{const l=documen
 function grade(){const p=pct();for(const g of gbT())if(p>=g[1])return g[0];return"U"}
 $("lvl").onchange=()=>{gbUI();summ()};
 function summ(){$("tot").textContent=total();{const[k,m]=cnt();$("tk").textContent=k;$("cm").textContent=m}{const mx=maxEff();$("of").textContent=mx?"/ "+mx+" ("+pct()+"%)":"";$("gr").textContent=mx?"Grade: "+grade():""}S.pages.forEach((P,n)=>draw(n));
-const c=$("cl");c.innerHTML="";Object.keys(S.ann).forEach(n=>S.ann[n].filter(a=>a.t==="comment").forEach(a=>{const d=document.createElement("div");d.textContent="p"+n+": "+a.v;d.onclick=()=>S.pages[n].w.scrollIntoView({behavior:"smooth"});c.append(d)}))}
+const c=$("cl");c.innerHTML="";Object.keys(S.ann).forEach(n=>S.ann[n].filter(a=>a.t==="comment").forEach(a=>{const d=document.createElement("div");d.textContent="p"+n+": "+a.v;d.title="Click to edit";d.onclick=()=>{S.pages[n].w.scrollIntoView({behavior:"smooth"});setTimeout(()=>editor(+n,a.x,a.y,a),450)};c.append(d)}))}
 ["ct","ov","ovv","maxm"].forEach(i=>$(i).oninput=summ);
 async function saveFile(fn,out){let d=null;
 try{for(let i=0;i<20&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,100));
