@@ -1904,7 +1904,12 @@ info@bis.edu.rs</textarea>
     'SOC': 'Sociology',
     'SPA': 'Spanish',
     'SS': 'Serbian Studies',
-    'WCN': 'World Cultures & Nations'
+    'WCN': 'World Cultures & Nations',
+    'FM': 'Further Mathematics',
+    'WH': 'World History',
+    'DT': 'Design and Technology',
+    'EM': 'Environmental Management',
+    'L2L': 'Learning to Learn / Metacognition'
   };
 
   // Canonicalize subject labels from Teachers.xlsx into clean report subject names
@@ -1964,44 +1969,55 @@ info@bis.edu.rs</textarea>
     'PROOFREADING DEPT T'
   ]);
 
-  // Keywords used to disambiguate when a teacher in Teachers.xlsx teaches multiple subjects
-  const SUBJECT_TEXT_KEYWORDS = {
-    'Biology': ['biology', 'biological', 'cells', 'organisms', 'genetics', 'ecology'],
-    'Chemistry': ['chemistry', 'chemical', 'atoms', 'molecules', 'reactions', 'periodic table'],
-    'Physics': ['physics', 'forces', 'energy', 'electricity', 'waves', 'mechanics', 'motion'],
-    'Science': ['science', 'scientific', 'experiments', 'investigation'],
-    'Mathematics': ['mathematics', 'maths', 'algebra', 'geometry', 'equations', 'fractions', 'calculus', 'trigonometry'],
-    'Further Mathematics': ['further mathematics', 'further maths', 'matrices', 'complex numbers'],
-    'Mathematics (Nebraska)': ['mathematics', 'algebra', 'geometry', 'nebraska'],
-    'English': ['english', 'reading', 'writing', 'comprehension', 'grammar', 'essay'],
-    'English Literature': ['literature', 'novel', 'poetry', 'drama', 'shakespeare', 'literary'],
-    'English Plus': ['english plus', 'vocabulary', 'fluency', 'reading', 'writing'],
-    'English as a Second Language': ['esl', 'second language', 'english language', 'speaking', 'listening', 'vocabulary'],
-    'French': ['french', 'français', 'francais'],
-    'German': ['german', 'deutsch'],
-    'Spanish': ['spanish', 'español', 'espanol'],
-    'Geography': ['geography', 'geographical', 'maps', 'climate', 'rivers', 'population', 'tectonic'],
-    'History': ['history', 'historical', 'sources', 'century', 'war', 'empire'],
-    'American History': ['american history', 'united states', 'u.s. history', 'constitution', 'colonial'],
-    'American Government': ['american government', 'government', 'congress', 'democracy', 'constitution'],
-    'World History': ['world history', 'civilizations', 'historical'],
-    'World Cultures & Nations': ['world cultures', 'cultures', 'nations', 'global'],
-    'Global Perspectives': ['global perspectives', 'perspective', 'research', 'collaboration', 'global issue'],
-    'Serbian Studies': ['serbian', 'serbia', 'belgrade'],
-    'Sociology': ['sociology', 'sociological', 'society', 'social'],
-    'Psychology': ['psychology', 'psychological', 'behaviour', 'cognitive', 'memory'],
-    'Business': ['business', 'enterprise', 'marketing', 'finance', 'management'],
-    'Economics': ['economics', 'economic', 'supply', 'demand', 'inflation', 'markets'],
-    'Personal Finance': ['personal finance', 'budget', 'saving', 'financial'],
-    'Career Planning': ['career', 'careers', 'future pathways', 'university'],
-    'Information & Communication Technology': ['ict', 'spreadsheets', 'databases', 'presentations', 'software'],
-    'Computing': ['computing', 'algorithms', 'programming', 'coding', 'computational'],
-    'Computer Science': ['computer science', 'programming', 'python', 'algorithms', 'binary', 'hardware'],
-    'Design and Technology': ['design and technology', 'design', 'prototype', 'materials'],
-    'Art & Design': ['art', 'artwork', 'drawing', 'painting', 'sketch', 'portraiture', 'colour'],
-    'Music': ['music', 'musical', 'rhythm', 'melody', 'instrument', 'composition'],
-    'Physical Education': ['pe', 'physical education', 'gym', 'sport', 'fitness', 'athletics', 'teamwork'],
-    'PSHE': ['pshe', 'wellbeing', 'personal', 'health', 'citizenship']
+  // Keyword model used to work out which subject a matrix column block really contains.
+  //   s = strong evidence (subject name / unmistakable vocabulary)   w = weak supporting words
+  // Everything is matched on WORD BOUNDARIES (the old code used substring matching, so "pe" matched
+  // "people"/"perhaps" and "art" matched "start"/"part", which handed PE/Art to the wrong teachers).
+  const SUBJECT_KEYWORDS = {
+    'Biology': { s: ['biology', 'biological', 'biomolecules', 'osmosis', 'enzyme', 'photosynthesis', 'organelles', 'ecosystem', 'genetics', 'cell structure', 'cells'], w: [] },
+    'Chemistry': { s: ['chemistry', 'chemical', 'periodic table', 'titration', 'stoichiometry', 'organic', 'electrolysis', 'moles'], w: ['atoms', 'reactions', 'acids'] },
+    'Physics': { s: ['physics', 'physical phenomena', 'electricity', 'forces', 'kinematics', 'thermal', 'circuits', 'waves'], w: ['energy', 'motion', 'momentum'] },
+    'Science': { s: ['science', 'scientific', 'scientists'], w: ['experiments', 'practical', 'investigation'] },
+    'Mathematics': { s: ['mathematics', 'maths', 'mathematical', 'algebra', 'geometry', 'arithmetic', 'trigonometry', 'equations'], w: ['fractions', 'calculus', 'numbers'] },
+    'Mathematics (Nebraska)': { s: ['nebraska'], w: ['mathematics', 'maths', 'algebra', 'geometry'] },
+    'Further Mathematics': { s: ['further mathematics', 'further maths', 'matrices', 'complex numbers', 'a level mathematics', 'a-level mathematics'], w: [] },
+    'English': { s: ['english', 'igcse english', 'comprehension', 'essay', 'figures of speech'], w: ['reading', 'writing', 'grammar', 'spelling', 'paragraph', 'texts'] },
+    'English Literature': { s: ['english literature', 'literature', 'novel', 'poetry', 'shakespeare', 'literary'], w: [] },
+    'English Plus': { s: ['english plus'], w: ['fluency', 'proficiency'] },
+    'English as a Second Language': { s: ['esl', 'second language', 'english language', 'language learning', 'differentiated'], w: [] },
+    'French': { s: ['french', 'français', 'francais'], w: [] },
+    'German': { s: ['german', 'deutsch'], w: [] },
+    'Spanish': { s: ['spanish', 'español', 'espanol'], w: [] },
+    'Geography': { s: ['geography', 'geographical', 'tectonic', 'rivers', 'human geography', 'physical geography'], w: ['climate', 'population', 'maps'] },
+    'History': { s: ['history', 'historical', 'twentieth-century', 'century'], w: ['sources', 'empire', 'war'] },
+    'American History': { s: ['american history', 'united states history', 'u.s. history', 'colonial'], w: [] },
+    'American Government': { s: ['american government', 'congress', 'democracy', 'constitution', 'government'], w: [] },
+    'World History': { s: ['world history', 'civilizations'], w: [] },
+    'World Cultures & Nations': { s: ['world cultures', 'cultures', 'nations'], w: [] },
+    'Global Perspectives': { s: ['global perspectives', 'igcse global', 'global issue', 'global issues'], w: ['collaboration', 'research'] },
+    'Serbian Studies': { s: ['serbian', 'serbia', 'cyrillic'], w: [] },
+    'Sociology': { s: ['sociology', 'sociological'], w: ['society', 'theories'] },
+    'Psychology': { s: ['psychology', 'psychological', 'cognitive'], w: ['behaviour', 'memory'] },
+    'Business': { s: ['business', 'business studies', 'marketing', 'entrepreneur'], w: [] },
+    'Economics': { s: ['economics', 'economic', 'supply', 'demand', 'inflation'], w: ['markets'] },
+    'Personal Finance': { s: ['personal finance', 'consumer rights', 'budget', 'savings', 'financial'], w: ['saving'] },
+    'Career Planning': { s: ['career planning', 'careers', 'career', 'university applications'], w: ['pathways'] },
+    'Information & Communication Technology': { s: ['ict', 'spreadsheets', 'databases', 'presentations'], w: ['software'] },
+    'Computing': { s: ['computing', 'algorithms', 'programming', 'coding', 'computational'], w: ['network', 'networks'] },
+    'Computer Science': { s: ['computer science', 'python', 'binary', 'hardware', 'progress check'], w: ['programming'] },
+    'Design and Technology': { s: ['design and technology', 'prototype'], w: [] },
+    'Art & Design': { s: ['art', 'artwork', 'drawing', 'painting', 'sketch', 'portraiture', 'pencil', 'charcoal'], w: ['colour'] },
+    'Music': { s: ['music', 'musical', 'rhythm', 'melody', 'instrument', 'composition'], w: [] },
+    'Physical Education': { s: ['pe', 'physical education', 'gym', 'sport', 'sportsman', 'fitness', 'athletics', 'physical abilities'], w: ['teamwork'] },
+    'PSHE': { s: ['pshe', 'wellbeing', 'mental health', 'healthy lifestyles', 'citizenship', 'safe choices'], w: ['health', 'relationships'] }
+  };
+
+  // The matrix columns are laid out alphabetically by subject. This is used as a soft tie-breaker so a
+  // teacher's blocks (left to right) are assigned to subjects in that same alphabetical order.
+  const SUBJECT_ORDER_OVERRIDE = {
+    'English as a Second Language': 'esl',
+    'Physical Education': 'gym class',
+    'Information & Communication Technology': 'ict'
   };
 
   // Global Report Color Scheme State
@@ -2066,7 +2082,11 @@ info@bis.edu.rs</textarea>
   let matrixSchema = {
     subjectBlocks: [],
     tutorBlocks: [],
-    sourceFileName: 'matrix.xlsx'
+    sourceFileName: 'matrix.xlsx',
+    format: 'wide',
+    hasSavedMappings: false,
+    parseNotes: null,
+    lastSyncStats: null
   };
   let teacherRosterData = null;
   let currentIndex = 0;
@@ -2288,8 +2308,18 @@ info@bis.edu.rs</textarea>
 
   function cleanVal(val) {
     if (val === null || val === undefined) return '/';
-    const s = String(val).trim();
-    if (s === '' || s === '-' || s.toLowerCase() === 'nan' || s.toLowerCase() === 'none') {
+    // Excel stores line breaks as "_x000D_" escape codes; strip them (and normalise real CR/LF) so they never leak into reports
+    let s = String(val)
+      .replace(/_x([0-9a-fA-F]{4})_/g, (m, hex) => {
+        const code = parseInt(hex, 16);
+        if (code === 0x000d) return '';
+        if (code === 0x000a) return '\n';
+        if (code === 0x0009) return ' ';
+        return String.fromCharCode(code);
+      })
+      .replace(/\r\n?/g, '\n');
+    s = s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (s === '' || s === '-' || /^(nan|none)$/i.test(s)) {
       return '/';
     }
     return s;
@@ -2325,8 +2355,10 @@ info@bis.edu.rs</textarea>
     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null });
 
     const teacherToSubjects = {};
+    const teacherSubjectDepts = {};
     const subjectToTeachers = {};
     const allSubjectsSet = new Set();
+    let currentDept = '';
 
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r] || [];
@@ -2339,7 +2371,9 @@ info@bis.edu.rs</textarea>
       const rawSubject = nonEmpty[0];
       const upperSubject = rawSubject.toUpperCase();
 
+      // "Department  <count>" header row
       if (nonEmpty.length === 2 && /^\d+$/.test(nonEmpty[1])) {
+        currentDept = rawSubject;
         continue;
       }
 
@@ -2361,12 +2395,29 @@ info@bis.edu.rs</textarea>
         subjectToTeachers[canonicalSubj].add(tCode);
         if (!teacherToSubjects[tCode]) {
           teacherToSubjects[tCode] = [];
+          teacherSubjectDepts[tCode] = {};
         }
         if (!teacherToSubjects[tCode].includes(canonicalSubj)) {
           teacherToSubjects[tCode].push(canonicalSubj);
         }
+        if (!teacherSubjectDepts[tCode][canonicalSubj]) {
+          teacherSubjectDepts[tCode][canonicalSubj] = [];
+        }
+        teacherSubjectDepts[tCode][canonicalSubj].push(currentDept);
       }
     }
+
+    // Candidate subjects per teacher. Primary-school-only rows are ignored when the teacher also teaches
+    // in the secondary departments (prevents e.g. a Primary "PSHE"/"ICT" row from claiming a secondary class).
+    const teacherCandidates = {};
+    Object.keys(teacherToSubjects).forEach(t => {
+      const all = teacherToSubjects[t];
+      const nonPrimary = all.filter(s => {
+        const depts = teacherSubjectDepts[t][s] || [];
+        return !depts.every(d => /^primary$/i.test(String(d || '').trim()));
+      });
+      teacherCandidates[t] = nonPrimary.length > 0 ? nonPrimary : all.slice();
+    });
 
     const normalizedSubjectToTeachers = {};
     Object.keys(subjectToTeachers).forEach(s => {
@@ -2375,20 +2426,323 @@ info@bis.edu.rs</textarea>
 
     return {
       teacherToSubjects,
+      teacherCandidates,
       subjectToTeachers: normalizedSubjectToTeachers,
       allSubjects: Array.from(allSubjectsSet).sort((a, b) => a.localeCompare(b)),
       fileName
     };
   }
 
-  function applyTeachersRosterToMatrix(showFeedback = true) {
-    if (!teacherRosterData) return;
+  function codeForSubjectName(name) {
+    const lower = String(name || '').trim().toLowerCase();
+    for (const [code, n] of Object.entries(DEFAULT_SUBJECT_NAMES)) {
+      if (n.toLowerCase() === lower) return code;
+    }
+    return String(name || '').toUpperCase().replace(/[^A-Z0-9]+/g, '').slice(0, 12) || 'SUBJ';
+  }
 
-    Object.keys(teacherRosterData.teacherToSubjects).forEach(tCode => {
-      if (!teacherNameMap[tCode]) {
-        teacherNameMap[tCode] = tCode;
-      }
+  function subjectOrderKey(name) {
+    return (SUBJECT_ORDER_OVERRIDE[name] || String(name || '')).toLowerCase();
+  }
+
+  function escapeRegex(str) {
+    return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  const ALL_KEYWORD_PHRASES = Array.from(new Set(
+    Object.values(SUBJECT_KEYWORDS).flatMap(k => k.s.concat(k.w)).filter(w => w.includes(' '))
+  ));
+
+  function countKeyword(corpus, kw) {
+    const re = new RegExp('(?:^|[^a-z])' + escapeRegex(kw) + '(?:s|es)?(?![a-z])', 'g');
+    return (corpus.match(re) || []).length;
+  }
+
+  // Score how strongly a block of report text points to a given subject.
+  function scoreSubjectForCorpus(corpus, subjectName) {
+    if (!corpus) return 0;
+    const kw = SUBJECT_KEYWORDS[subjectName];
+    let score = 0;
+
+    // Count a word only when it is NOT part of a longer, more specific phrase of another subject
+    // (e.g. "history" inside "American History").
+    const countClean = (word) => {
+      let n = countKeyword(corpus, word);
+      if (n === 0) return 0;
+      ALL_KEYWORD_PHRASES.forEach(p => {
+        if (p !== word && p.includes(word) && !(kw && kw.s.includes(p)) &&
+            new RegExp('(?:^|[^a-z])' + escapeRegex(word) + '(?![a-z])').test(p)) {
+          n -= countKeyword(corpus, p);
+        }
+      });
+      return Math.max(n, 0);
+    };
+
+    if (kw) {
+      kw.s.forEach(w => {
+        const n = countClean(w);
+        if (n) score += Math.min(n, 6) * (w.includes(' ') ? 6 : 3);
+      });
+      kw.w.forEach(w => {
+        const n = countClean(w);
+        if (n) score += Math.min(n, 4);
+      });
+    } else {
+      const plain = subjectName.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (plain) score += Math.min(countKeyword(corpus, plain), 6) * 6;
+    }
+    return score;
+  }
+
+  /**
+   * Work out which SUBJECT each matrix column block really contains.
+   *
+   * The subject-code header row of the iSAMS matrix is not reliable (its merged ranges drift out of line with
+   * the teacher row, and some teacher blocks are repeated). The teacher code row IS reliable, so for every
+   * teacher we take the subjects Teachers.xlsx says they teach and decide which block is which using:
+   *   1. the vocabulary of the actual reports in that block,
+   *   2. the alphabetical order the matrix is built in,
+   *   3. the rule that one teacher cannot have two blocks of the same subject,
+   *   4. the rule that one student does not get the same subject twice from different teachers.
+   * Teachers can therefore never be shown against a subject that Teachers.xlsx says they do not teach.
+   */
+  function resolveSubjectBlocksWithRoster() {
+    const stats = {
+      blocks: 0,
+      resolved: 0,
+      reassigned: 0,
+      teachersNotInRoster: [],
+      ambiguous: 0
+    };
+
+    const blocks = matrixSchema.subjectBlocks.filter(b => b.uid);
+    stats.blocks = blocks.length;
+    if (blocks.length === 0 || !teacherRosterData) return stats;
+
+    const corpusByUid = {};
+    const studentsByUid = {};
+    parsedStudents.forEach((st, si) => {
+      st.subjects.forEach(s => {
+        if (!s.blockUid) return;
+        const txt = [s.generalComment, s.report, s.target]
+          .filter(v => v && v !== '/')
+          .join(' ')
+          .toLowerCase();
+        corpusByUid[s.blockUid] = (corpusByUid[s.blockUid] || '') + ' ' + txt;
+        if (!studentsByUid[s.blockUid]) studentsByUid[s.blockUid] = new Set();
+        studentsByUid[s.blockUid].add(si);
+      });
     });
+
+    const groups = new Map();
+    blocks.forEach(b => {
+      const key = String(b.teacherCode || '').trim().toUpperCase();
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(b);
+    });
+
+    const infos = [];
+    const notInRoster = new Set();
+
+    groups.forEach((gBlocks, tKey) => {
+      const cands = teacherRosterData.teacherCandidates[tKey];
+      if (!cands || cands.length === 0) {
+        if (tKey && tKey !== '/') notInRoster.add(tKey);
+        return;
+      }
+      const S = gBlocks.map(b => {
+        const hintName = resolveInitialSubjectName(b.headerCode || b.subjectCode).toLowerCase();
+        return cands.map(sn =>
+          scoreSubjectForCorpus(corpusByUid[b.uid] || '', sn) + (hintName === sn.toLowerCase() ? 1.5 : 0)
+        );
+      });
+      infos.push({ tKey, gBlocks, cands, S, assign: [] });
+    });
+
+    const SAME_SUBJECT_PENALTY = 60;   // same teacher, two blocks, same subject
+    const ORDER_PENALTY = 40;          // blocks out of alphabetical order
+    const SHARED_STUDENT_PENALTY = 35; // two teachers, same subject, same students
+
+    function teacherCost(g, assign) {
+      let total = 0;
+      for (let i = 0; i < assign.length; i++) {
+        total += g.S[i][assign[i]];
+        if (i > 0) {
+          const prev = assign[i - 1];
+          if (prev === assign[i]) total -= SAME_SUBJECT_PENALTY;
+          else if (subjectOrderKey(g.cands[prev]) > subjectOrderKey(g.cands[assign[i]])) total -= ORDER_PENALTY;
+        }
+      }
+      return total;
+    }
+
+    // 1) Best assignment per teacher in isolation
+    infos.forEach(g => {
+      const n = g.gBlocks.length;
+      const m = g.cands.length;
+      if (Math.pow(m, n) > 300000) {
+        g.assign = g.S.map(row => row.indexOf(Math.max(...row)));
+        return;
+      }
+      let best = -Infinity;
+      let bestAssign = null;
+      const cur = [];
+      (function rec(i) {
+        if (i === n) {
+          const c = teacherCost(g, cur);
+          if (c > best) { best = c; bestAssign = cur.slice(); }
+          return;
+        }
+        for (let j = 0; j < m; j++) {
+          cur.push(j);
+          rec(i + 1);
+          cur.pop();
+        }
+      })(0);
+      g.assign = bestAssign || g.S.map(row => row.indexOf(Math.max(...row)));
+    });
+
+    // 2) Resolve "same subject, same students, different teacher" clashes with a small local search
+    const chosen = {};
+    function syncChosen() {
+      infos.forEach(g => g.gBlocks.forEach((b, i) => { chosen[b.uid] = g.cands[g.assign[i]]; }));
+    }
+    syncChosen();
+
+    function overlap(uidA, uidB) {
+      const a = studentsByUid[uidA];
+      const b = studentsByUid[uidB];
+      if (!a || !b) return 0;
+      const [small, large] = a.size <= b.size ? [a, b] : [b, a];
+      let n = 0;
+      small.forEach(x => { if (large.has(x)) n++; });
+      return n;
+    }
+
+    function clashCount(uid, tKey, subj) {
+      let cnt = 0;
+      infos.forEach(g2 => {
+        if (g2.tKey === tKey) return;
+        g2.gBlocks.forEach(b2 => {
+          if (chosen[b2.uid] === subj && overlap(uid, b2.uid) >= 2) cnt++;
+        });
+      });
+      return cnt;
+    }
+
+    for (let iter = 0; iter < 40; iter++) {
+      let bestGain = 0.5;
+      let bestMove = null;
+      infos.forEach(g => {
+        const baseCost = teacherCost(g, g.assign);
+        g.gBlocks.forEach((b, i) => {
+          const curSubj = g.cands[g.assign[i]];
+          const curClash = clashCount(b.uid, g.tKey, curSubj);
+          if (curClash === 0) return;
+          for (let j = 0; j < g.cands.length; j++) {
+            if (j === g.assign[i]) continue;
+            const trial = g.assign.slice();
+            trial[i] = j;
+            const gain =
+              (teacherCost(g, trial) - baseCost) -
+              SHARED_STUDENT_PENALTY * (clashCount(b.uid, g.tKey, g.cands[j]) - curClash);
+            if (gain > bestGain) { bestGain = gain; bestMove = { g, i, j }; }
+          }
+        });
+      });
+      if (!bestMove) break;
+      bestMove.g.assign[bestMove.i] = bestMove.j;
+      syncChosen();
+    }
+
+    // 3) Apply the result to blocks, student records and the subject/teacher map
+    const uidToBlock = {};
+    blocks.forEach(b => { uidToBlock[b.uid] = b; });
+
+    const claimed = new Map();
+    blocks.forEach(b => {
+      if (!chosen[b.uid]) claimed.set(makePairKey(b.subjectCode, b.teacherCode), b.uid);
+    });
+
+    const oldKeysOfResolved = new Set();
+    const newAssignments = [];
+
+    blocks.forEach(b => {
+      const subjName = chosen[b.uid];
+      if (!subjName) return;
+
+      const oldKey = makePairKey(b.subjectCode, b.teacherCode);
+      const prevName = subjectTeacherPairMap[oldKey] || resolveInitialSubjectName(b.headerCode || b.subjectCode);
+      oldKeysOfResolved.add(oldKey);
+
+      const baseCode = codeForSubjectName(subjName);
+      let code = baseCode;
+      let n = 2;
+      while (claimed.has(makePairKey(code, b.teacherCode)) && claimed.get(makePairKey(code, b.teacherCode)) !== b.uid) {
+        code = `${baseCode}#${n++}`;
+      }
+      claimed.set(makePairKey(code, b.teacherCode), b.uid);
+
+      if (prevName.toLowerCase() !== subjName.toLowerCase()) stats.reassigned++;
+      newAssignments.push({ block: b, subjName, code });
+    });
+
+    const newPairMap = {};
+    Object.keys(subjectTeacherPairMap).forEach(k => {
+      if (!oldKeysOfResolved.has(k)) newPairMap[k] = subjectTeacherPairMap[k];
+    });
+    newAssignments.forEach(({ block, subjName, code }) => {
+      block.subjectCode = code;
+      newPairMap[makePairKey(code, block.teacherCode)] = subjName;
+      stats.resolved++;
+    });
+    subjectTeacherPairMap = newPairMap;
+
+    parsedStudents.forEach(st => {
+      st.subjects.forEach(s => {
+        const b = s.blockUid ? uidToBlock[s.blockUid] : null;
+        if (!b || !chosen[b.uid]) return;
+        s.subjectCode = b.subjectCode;
+        s.subject = chosen[b.uid];
+      });
+    });
+
+    stats.teachersNotInRoster = Array.from(notInRoster).sort();
+    return stats;
+  }
+
+  function seedTeacherNamesFromMatrix() {
+    const add = (code) => {
+      if (code && code !== '/' && !teacherNameMap[code]) teacherNameMap[code] = code;
+    };
+    matrixSchema.subjectBlocks.forEach(b => add(b.teacherCode));
+    matrixSchema.tutorBlocks.forEach(b => add(b.teacherCode));
+    parsedStudents.forEach(st => {
+      st.subjects.forEach(s => add(s.teacherCode));
+      st.tutorReports.forEach(t => add(t.teacherCode));
+    });
+  }
+
+  function describeSyncStats(stats) {
+    const parts = [];
+    parts.push(`${stats.resolved} subject classes matched to the Teachers roster`);
+    if (stats.reassigned > 0) parts.push(`${stats.reassigned} corrected (matrix header said a different subject)`);
+    if (matrixSchema.parseNotes && matrixSchema.parseNotes.duplicateBlocks > 0) {
+      parts.push(`${matrixSchema.parseNotes.duplicateBlocks} duplicated column block(s) removed`);
+    }
+    if (stats.teachersNotInRoster.length > 0) {
+      parts.push(`teachers not found in roster (left unchanged): ${stats.teachersNotInRoster.join(', ')}`);
+    }
+    return parts.join('; ');
+  }
+
+  /**
+   * @param {boolean} showFeedback show a status message
+   * @param {boolean} force        true = always re-derive subjects from the roster (roster upload / re-apply button);
+   *                               false = automatic run on matrix upload, which respects an already-saved/corrected workbook.
+   */
+  function applyTeachersRosterToMatrix(showFeedback = true, force = true) {
+    if (!teacherRosterData) return;
 
     if (parsedStudents.length === 0) {
       if (showFeedback) {
@@ -2402,108 +2756,33 @@ info@bis.edu.rs</textarea>
       return;
     }
 
-    let resolvedPairsCount = 0;
-    let shiftedFixedCount = 0;
+    seedTeacherNamesFromMatrix();
 
-    const distinctPairs = new Map();
-    matrixSchema.subjectBlocks.forEach(b => {
-      distinctPairs.set(makePairKey(b.subjectCode, b.teacherCode), {
-        subjectCode: b.subjectCode,
-        teacherCode: b.teacherCode
-      });
-    });
-    parsedStudents.forEach(st => {
-      st.subjects.forEach(s => {
-        distinctPairs.set(makePairKey(s.subjectCode, s.teacherCode), {
-          subjectCode: s.subjectCode,
-          teacherCode: s.teacherCode
-        });
-      });
-    });
-
-    distinctPairs.forEach(({ subjectCode, teacherCode }, pKey) => {
-      const tUpper = String(teacherCode || '').trim().toUpperCase();
-      const teacherSubjects = teacherRosterData.teacherToSubjects[tUpper];
-      if (!teacherSubjects || teacherSubjects.length === 0) {
-        return;
+    if (!force && (matrixSchema.hasSavedMappings || matrixSchema.format === 'multisheet')) {
+      if (showFeedback) {
+        showAlert('This workbook already contains saved subject/teacher mappings, so they were kept. Use "Re-apply Teachers roster" to re-derive them from Teachers.xlsx.', 'success');
       }
+      return;
+    }
 
-      const headerGuess = resolveInitialSubjectName(subjectCode);
-      const headerGuessLower = headerGuess.toLowerCase();
-
-      const directMatch = teacherSubjects.find(ts => ts.toLowerCase() === headerGuessLower);
-      if (directMatch) {
-        subjectTeacherPairMap[pKey] = directMatch;
-        resolvedPairsCount++;
-        return;
-      }
-
-      if (teacherSubjects.length === 1) {
-        subjectTeacherPairMap[pKey] = teacherSubjects[0];
-        resolvedPairsCount++;
-        shiftedFixedCount++;
-        return;
-      }
-
-      let sampleCorpus = '';
-      parsedStudents.forEach(st => {
-        st.subjects.forEach(s => {
-          if (s.subjectCode === subjectCode && s.teacherCode === teacherCode) {
-            if (s.report && s.report !== '/') sampleCorpus += ' ' + s.report.toLowerCase();
-            if (s.generalComment && s.generalComment !== '/') sampleCorpus += ' ' + s.generalComment.toLowerCase();
-            if (s.target && s.target !== '/') sampleCorpus += ' ' + s.target.toLowerCase();
-          }
-        });
-      });
-
-      let bestSubj = null;
-      let bestScore = 0;
-
-      teacherSubjects.forEach(candidateSubj => {
-        const keywords = SUBJECT_TEXT_KEYWORDS[candidateSubj] || [candidateSubj.toLowerCase()];
-        let score = 0;
-        keywords.forEach(kw => {
-          if (sampleCorpus.includes(kw.toLowerCase())) {
-            score += kw.length > 5 ? 3 : 2;
-          }
-        });
-        if (score > bestScore) {
-          bestScore = score;
-          bestSubj = candidateSubj;
-        }
-      });
-
-      if (bestSubj && bestScore > 0) {
-        subjectTeacherPairMap[pKey] = bestSubj;
-        resolvedPairsCount++;
-        shiftedFixedCount++;
-      } else {
-        const primaryCandidate = teacherSubjects.find(s => s !== 'PSHE') || teacherSubjects[0];
-        subjectTeacherPairMap[pKey] = primaryCandidate;
-        resolvedPairsCount++;
-        shiftedFixedCount++;
-      }
-    });
+    const stats = resolveSubjectBlocksWithRoster();
+    matrixSchema.lastSyncStats = stats;
 
     parsedStudents.forEach(st => {
       st.subjects.forEach(s => {
-        const pKey = makePairKey(s.subjectCode, s.teacherCode);
-        if (subjectTeacherPairMap[pKey]) {
-          s.subject = subjectTeacherPairMap[pKey];
-        }
-        if (teacherNameMap[s.teacherCode]) {
-          s.teacher = teacherNameMap[s.teacherCode];
-        }
+        if (teacherNameMap[s.teacherCode]) s.teacher = teacherNameMap[s.teacherCode];
       });
     });
 
     if (parsedStudents[currentIndex]) {
+      populateStudentDropdown();
+      studentPreviewSelect.value = currentIndex;
       renderPreview(currentIndex);
     }
 
     if (showFeedback) {
       showAlert(
-        `Synced "${teacherRosterData.fileName}" across all ${parsedStudents.length} student reports (${resolvedPairsCount} teacher-subject groups matched, ${shiftedFixedCount} shifted column headers corrected).`,
+        `Synced "${teacherRosterData.fileName}" across all ${parsedStudents.length} student reports: ${describeSyncStats(stats)}.`,
         'success'
       );
     }
@@ -2530,7 +2809,7 @@ info@bis.edu.rs</textarea>
           reapplyTeacherRosterBtn.style.display = 'inline-flex';
         }
 
-        applyTeachersRosterToMatrix(true);
+        applyTeachersRosterToMatrix(true, true);
       } catch (err) {
         console.error(err);
         showAlert('Error reading Teachers file: ' + err.message, 'error');
@@ -2540,7 +2819,7 @@ info@bis.edu.rs</textarea>
   });
 
   reapplyTeacherRosterBtn.addEventListener('click', () => {
-    applyTeachersRosterToMatrix(true);
+    applyTeachersRosterToMatrix(true, true);
   });
 
   /**
@@ -2760,7 +3039,9 @@ info@bis.edu.rs</textarea>
 
   previewStudentName.addEventListener('input', () => {
     if (!parsedStudents[currentIndex]) return;
-    parsedStudents[currentIndex].name = cleanVal(previewStudentName.innerText);
+    const typedName = previewStudentName.innerText.trim();
+    if (!typedName) return;   // never blank a student's name by accident
+    parsedStudents[currentIndex].name = typedName;
     refreshStudentOptionLabel(currentIndex);
   });
 
@@ -3124,12 +3405,17 @@ info@bis.edu.rs</textarea>
         const [sCode, tCode] = pKey.split('||');
         const tFull = teacherNameMap[tCode] || tCode;
         const count = pairCounts[pKey] || 0;
+        const rosterSubjects = teacherRosterData && teacherRosterData.teacherToSubjects[tCode.toUpperCase()];
+        const notInRoster = Boolean(
+          rosterSubjects && rosterSubjects.length > 0 &&
+          !rosterSubjects.some(s => s.toLowerCase() === String(subjectTeacherPairMap[pKey] || '').toLowerCase())
+        );
         const row = document.createElement('div');
         row.className = 'pair-dir-row';
         row.innerHTML = `
           <div class="pair-badge-box" title="Matrix Column: ${escapeHtml(sCode)} | Teacher: ${escapeHtml(tFull)} (${escapeHtml(tCode)})">
             <span class="pair-badge-top">Col: ${escapeHtml(sCode)} &bull; ${escapeHtml(tFull)}</span>
-            <span class="pair-badge-sub">Code: ${escapeHtml(tCode)} &bull; ${count} student${count === 1 ? '' : 's'}</span>
+            <span class="pair-badge-sub">Code: ${escapeHtml(tCode)} &bull; ${count} student${count === 1 ? '' : 's'}${notInRoster ? ' &bull; <span style="color:#b91c1c;font-weight:700;" title="Teachers.xlsx does not list this subject for this teacher">&#9888; not in roster</span>' : ''}</span>
           </div>
           <input type="text" data-pair-subj="${escapeHtml(sCode)}" data-pair-teacher="${escapeHtml(tCode)}" value="${escapeHtml(subjectTeacherPairMap[pKey])}" />
         `;
@@ -3357,6 +3643,7 @@ info@bis.edu.rs</textarea>
 
         parsedStudents = parseAnyMatrixWorkbook(workbook);
         matrixSchema.sourceFileName = file.name;
+        currentIndex = 0;
         syncMapsFromAllReports();
 
         if (parsedStudents.length === 0) {
@@ -3367,7 +3654,7 @@ info@bis.edu.rs</textarea>
 
         if (teacherRosterData) {
           reapplyTeacherRosterBtn.style.display = 'inline-flex';
-          applyTeachersRosterToMatrix(false);
+          applyTeachersRosterToMatrix(false, false);
         }
 
         renderDescriptorsTables();
@@ -3377,14 +3664,27 @@ info@bis.edu.rs</textarea>
         renderPreview(0);
         setControlsEnabled(true);
 
-        if (teacherRosterData) {
+        const dupBlocks = (matrixSchema.parseNotes && matrixSchema.parseNotes.duplicateBlocks) || 0;
+        const dupNote = dupBlocks > 0 ? ` ${dupBlocks} duplicated column block(s) were removed so no subject appears twice.` : '';
+
+        if (teacherRosterData && matrixSchema.lastSyncStats) {
           showAlert(
-            `Loaded ${parsedStudents.length} students from "${file.name}" and auto-synced with "${teacherRosterData.fileName}".`,
+            `Loaded ${parsedStudents.length} students from "${file.name}" and synced with "${teacherRosterData.fileName}": ${describeSyncStats(matrixSchema.lastSyncStats)}.`,
+            'success'
+          );
+        } else if (teacherRosterData) {
+          showAlert(
+            `Loaded ${parsedStudents.length} students from "${file.name}". Saved subject/teacher mappings were kept.${dupNote}`,
+            'success'
+          );
+        } else if (matrixSchema.format === 'multisheet' || matrixSchema.hasSavedMappings) {
+          showAlert(
+            `Loaded ${parsedStudents.length} students from "${file.name}". Ready to edit, export PDFs, or export Excel.${dupNote}`,
             'success'
           );
         } else {
           showAlert(
-            `Loaded ${parsedStudents.length} students from "${file.name}". Ready to edit, export PDFs, or export Excel.`,
+            `Loaded ${parsedStudents.length} students from "${file.name}".${dupNote} Upload Teachers.xlsx to make sure every teacher is matched to the subject they actually teach.`,
             'success'
           );
         }
@@ -3437,6 +3737,7 @@ info@bis.edu.rs</textarea>
         teacherNameMap[code] = display;
       } else if (kind === 'PAIR_SUBJECT' && code && extra && display) {
         subjectTeacherPairMap[makePairKey(code, extra)] = display;
+        matrixSchema.hasSavedMappings = true;
       } else if (kind === 'SCHOOL_NAME') {
         schoolNameInput.value = display;
         syncHeaderBrandPreview();
@@ -3484,6 +3785,10 @@ info@bis.edu.rs</textarea>
     teacherNameMap = {};
     matrixSchema.subjectBlocks = [];
     matrixSchema.tutorBlocks = [];
+    matrixSchema.format = 'wide';
+    matrixSchema.hasSavedMappings = false;
+    matrixSchema.parseNotes = null;
+    matrixSchema.lastSyncStats = null;
 
     const legacySubjectMap = loadMetadataFromWorkbook(workbook);
 
@@ -3508,6 +3813,7 @@ info@bis.edu.rs</textarea>
     }
 
     if (isMultiSheetSubjectFormat) {
+      matrixSchema.format = 'multisheet';
       return parseMultiSheetSubjectWorkbook(workbook, candidateSheets, legacySubjectMap);
     }
 
@@ -3523,6 +3829,7 @@ info@bis.edu.rs</textarea>
    */
   function parseMultiSheetSubjectWorkbook(workbook, sheetNames, legacySubjectMap) {
     const studentsMap = new Map();
+    let sheetBlockCounter = 0;
 
     function getOrCreateStudent(name, year, form) {
       const key = name.toLowerCase();
@@ -3654,8 +3961,11 @@ info@bis.edu.rs</textarea>
         teacherNameMap[teacherCode] = metaTeacherName || teacherCode;
       }
 
-      if (!matrixSchema.subjectBlocks.some(b => b.subjectCode === subjectCode && b.teacherCode === teacherCode)) {
-        matrixSchema.subjectBlocks.push({ subjectCode, teacherCode });
+      let sheetBlock = matrixSchema.subjectBlocks.find(b => b.subjectCode === subjectCode && b.teacherCode === teacherCode);
+      if (!sheetBlock) {
+        sheetBlockCounter++;
+        sheetBlock = { uid: `S${sheetBlockCounter}`, order: sheetBlockCounter, headerCode: subjectCode, subjectCode, teacherCode };
+        matrixSchema.subjectBlocks.push(sheetBlock);
       }
 
       const colName = headers.indexOf('student name');
@@ -3690,7 +4000,11 @@ info@bis.edu.rs</textarea>
         const allEmpty = [grade, effort, behaviour, attendance, generalComment, report, target].every(v => v === '/');
         if (allEmpty) continue;
 
+        // one record per student per class: a repeated row on the same sheet must not duplicate the subject
+        if (st.subjects.some(x => x.blockUid === sheetBlock.uid)) continue;
+
         st.subjects.push({
+          blockUid: sheetBlock.uid,
           subjectCode,
           teacherCode,
           subject: subjectTeacherPairMap[pKey] || metaSubjectName,
@@ -3710,7 +4024,49 @@ info@bis.edu.rs</textarea>
   }
 
   /**
+   * Remove column blocks that are exact copies of an earlier block from the SAME teacher
+   * (the iSAMS export repeats a teacher's data under several subject headings, which made the same
+   * subject appear two, three or four times on a student's report).
+   */
+  function removeDuplicateSubjectBlocks(students) {
+    const partsByUid = new Map();
+    students.forEach((st, si) => {
+      st.subjects.forEach(s => {
+        if (!s.blockUid) return;
+        if (!partsByUid.has(s.blockUid)) partsByUid.set(s.blockUid, []);
+        partsByUid.get(s.blockUid).push(
+          [si, s.grade, s.effort, s.behaviour, s.attendance, s.generalComment, s.report, s.target].join('\u0001')
+        );
+      });
+    });
+
+    const seenSig = new Map();
+    const dupUids = new Set();
+
+    matrixSchema.subjectBlocks.forEach(b => {
+      const parts = partsByUid.get(b.uid);
+      if (!parts || parts.length === 0) return;
+      const sig = String(b.teacherCode).toUpperCase() + '\u0002' + parts.join('\u0003');
+      if (seenSig.has(sig)) dupUids.add(b.uid);
+      else seenSig.set(sig, b.uid);
+    });
+
+    if (dupUids.size > 0) {
+      students.forEach(st => {
+        st.subjects = st.subjects.filter(s => !dupUids.has(s.blockUid));
+      });
+      matrixSchema.subjectBlocks = matrixSchema.subjectBlocks.filter(b => !dupUids.has(b.uid));
+    }
+    return dupUids.size;
+  }
+
+  /**
    * PARSE SINGLE-SHEET WIDE MATRIX
+   *
+   * Column blocks are located from the widths of the merged cells in the TEACHER row (reliable), not from the
+   * subject-code row or the section label (both can drift out of line with the data):
+   *   6 (or 7 with a General Comment column) wide  -> subject block
+   *   2 wide                                        -> form-tutor block
    */
   function parseSingleSheetMatrixRows(rows, worksheet, legacySubjectMap) {
     let headerRowIdx = -1;
@@ -3758,6 +4114,15 @@ info@bis.edu.rs</textarea>
       }
     });
 
+    const TEACHER_ROW = 2;
+    const teacherMergeWidthAt = {};
+    merges.forEach(m => {
+      if (m.s.r === TEACHER_ROW && m.e.r === TEACHER_ROW) {
+        teacherMergeWidthAt[m.s.c] = m.e.c - m.s.c + 1;
+      }
+    });
+    const mergeMode = Object.values(teacherMergeWidthAt).some(w => w > 1);
+
     let fallbackSection = '';
     let fallbackSubj = '';
     let fallbackTeacher = '';
@@ -3788,68 +4153,78 @@ info@bis.edu.rs</textarea>
 
     const subjectBlocks = [];
     const tutorBlocks = [];
+    let uidCounter = 0;
+
+    function makeSubjectBlock(c, general, sCode, tCode) {
+      const base = {
+        uid: `B${++uidCounter}`,
+        order: uidCounter,
+        headerCode: sCode,
+        subjectCode: sCode,
+        teacherCode: tCode,
+        colGrade: c,
+        colEffort: c + 1,
+        colBehaviour: c + 2,
+        colAttendance: c + 3
+      };
+      return general
+        ? { ...base, colGeneral: c + 4, colReport: c + 5, colTarget: c + 6 }
+        : { ...base, colGeneral: -1, colReport: c + 4, colTarget: c + 5 };
+    }
 
     let c = 3;
     while (c < maxCols) {
+      if (mergeMode) {
+        const w = teacherMergeWidthAt[c];
+        if (!w) { c += 1; continue; }
+
+        const tCode = gridTop[TEACHER_ROW][c] || '/';
+
+        if (w === 2) {
+          tutorBlocks.push({
+            tutorForm: colMeta[c].subjectOrForm || '',
+            labelForm: colMeta[c].subjectOrForm || '',
+            teacherCode: tCode,
+            colComment: c,
+            colTarget: c + 1
+          });
+          c += 2;
+          continue;
+        }
+
+        if (w >= 6) {
+          const hasGeneralCol = (colMeta[c + 4]?.subHead || '').toLowerCase() === 'general comment';
+          const step = hasGeneralCol ? 7 : 6;
+          for (let k = 0; k + step <= w; k += step) {
+            const sCode = colMeta[c + k].subjectOrForm || 'Subject';
+            const tc = gridTop[TEACHER_ROW][c + k] || tCode;
+            subjectBlocks.push(makeSubjectBlock(c + k, hasGeneralCol, sCode, tc));
+          }
+        }
+        c += w;
+        continue;
+      }
+
+      // ---- Legacy path: no merged teacher cells, rely on header labels ----
       const meta = colMeta[c];
       const shLower = meta.subHead.toLowerCase();
 
       if (meta.section.toLowerCase().includes('subject') && shLower === 'attainment grade') {
         const sCode = meta.subjectOrForm || 'Subject';
         const tCode = meta.teacher || (colMeta[c + 1] && colMeta[c + 1].teacher) || '/';
-        const pKey = makePairKey(sCode, tCode);
-
-        if (!subjectTeacherPairMap[pKey]) {
-          subjectTeacherPairMap[pKey] = legacySubjectMap[sCode] || resolveInitialSubjectName(sCode);
-        }
-        if (tCode !== '/' && !teacherNameMap[tCode]) {
-          teacherNameMap[tCode] = tCode;
-        }
-
-        const col4Head = (colMeta[c + 4]?.subHead || '').toLowerCase();
-        const hasGeneralCol = col4Head === 'general comment';
-
-        const blk = hasGeneralCol
-          ? {
-              subjectCode: sCode,
-              teacherCode: tCode,
-              colGrade: c,
-              colEffort: c + 1,
-              colBehaviour: c + 2,
-              colAttendance: c + 3,
-              colGeneral: c + 4,
-              colReport: c + 5,
-              colTarget: c + 6
-            }
-          : {
-              subjectCode: sCode,
-              teacherCode: tCode,
-              colGrade: c,
-              colEffort: c + 1,
-              colBehaviour: c + 2,
-              colAttendance: c + 3,
-              colGeneral: -1,
-              colReport: c + 4,
-              colTarget: c + 5
-            };
-
-        subjectBlocks.push(blk);
-        matrixSchema.subjectBlocks.push({ subjectCode: sCode, teacherCode: tCode });
+        const hasGeneralCol = (colMeta[c + 4]?.subHead || '').toLowerCase() === 'general comment';
+        subjectBlocks.push(makeSubjectBlock(c, hasGeneralCol, sCode, tCode));
         c += hasGeneralCol ? 7 : 6;
       } else if (meta.section.toLowerCase().includes('form tutor')) {
         if (shLower.includes('form tutor') || (shLower === '' && c + 1 < maxCols)) {
           const tCode = meta.teacher || (colMeta[c + 1] && colMeta[c + 1].teacher) || '/';
-          if (tCode !== '/' && !teacherNameMap[tCode]) {
-            teacherNameMap[tCode] = tCode;
-          }
-          const tblk = {
+          tutorBlocks.push({
             tutorForm: meta.subjectOrForm || '',
+            labelForm: meta.subjectOrForm || '',
             teacherCode: tCode,
             colComment: c,
             colTarget: c + 1
-          };
-          tutorBlocks.push(tblk);
-          matrixSchema.tutorBlocks.push({ tutorForm: meta.subjectOrForm || '', teacherCode: tCode });
+          });
           c += 2;
         } else {
           c += 1;
@@ -3859,14 +4234,63 @@ info@bis.edu.rs</textarea>
       }
     }
 
-    const students = [];
+    // Register blocks / teachers
+    subjectBlocks.forEach(blk => {
+      const pKey = makePairKey(blk.subjectCode, blk.teacherCode);
+      if (!subjectTeacherPairMap[pKey]) {
+        subjectTeacherPairMap[pKey] = legacySubjectMap[blk.subjectCode] || resolveInitialSubjectName(blk.subjectCode);
+      }
+      if (blk.teacherCode !== '/' && !teacherNameMap[blk.teacherCode]) {
+        teacherNameMap[blk.teacherCode] = blk.teacherCode;
+      }
+    });
+
+    // The "Form" labels above the tutor columns can be shifted away from the real data. Decide each tutor
+    // block's form from the students that actually have a comment in it (the label is only the fallback).
+    const dataRows = [];
     for (let r = headerRowIdx + 1; r < rows.length; r++) {
       const row = rows[r];
-      if (!row || !row[0]) continue;
+      if (!row || !row[0] || !String(row[0]).trim()) continue;
+      dataRows.push(row);
+    }
 
+    tutorBlocks.forEach(tb => {
+      const counts = {};
+      let total = 0;
+      dataRows.forEach(row => {
+        if (cleanVal(row[tb.colComment]) === '/' && cleanVal(row[tb.colTarget]) === '/') return;
+        const f = cleanVal(row[2]);
+        if (f === '/') return;
+        counts[f] = (counts[f] || 0) + 1;
+        total++;
+      });
+      if (total > 0) {
+        const [bestForm, bestCount] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+        const labelCount = counts[tb.labelForm] || 0;
+        if (!tb.labelForm || labelCount < total / 2) {
+          tb.tutorForm = bestForm;
+        }
+        void bestCount;
+      }
+      if (tb.teacherCode !== '/' && !teacherNameMap[tb.teacherCode]) {
+        teacherNameMap[tb.teacherCode] = tb.teacherCode;
+      }
+      matrixSchema.tutorBlocks.push({ tutorForm: tb.tutorForm, teacherCode: tb.teacherCode });
+    });
+
+    subjectBlocks.forEach(blk => {
+      matrixSchema.subjectBlocks.push({
+        uid: blk.uid,
+        order: blk.order,
+        headerCode: blk.headerCode,
+        subjectCode: blk.subjectCode,
+        teacherCode: blk.teacherCode
+      });
+    });
+
+    const students = [];
+    dataRows.forEach(row => {
       const name = String(row[0]).trim();
-      if (!name) continue;
-
       const year = cleanVal(row[1]);
       const form = cleanVal(row[2]);
 
@@ -3888,6 +4312,7 @@ info@bis.edu.rs</textarea>
         const displayTeacher = teacherNameMap[blk.teacherCode] || blk.teacherCode;
 
         subjects.push({
+          blockUid: blk.uid,
           subjectCode: blk.subjectCode,
           teacherCode: blk.teacherCode,
           subject: displaySubj,
@@ -3920,11 +4345,7 @@ info@bis.edu.rs</textarea>
       let tutorReports = allTutorEntries;
       if (allTutorEntries.length > 1 && form !== '/') {
         const matched = allTutorEntries.filter(t => t.tutorForm.toLowerCase() === form.toLowerCase());
-        if (matched.length > 0) {
-          tutorReports = matched;
-        } else {
-          tutorReports = [allTutorEntries[0]];
-        }
+        tutorReports = matched.length > 0 ? matched : [allTutorEntries[0]];
       }
 
       students.push({
@@ -3934,7 +4355,10 @@ info@bis.edu.rs</textarea>
         subjects,
         tutorReports
       });
-    }
+    });
+
+    const dupBlocks = removeDuplicateSubjectBlocks(students);
+    matrixSchema.parseNotes = { duplicateBlocks: dupBlocks };
 
     return students;
   }
@@ -3980,13 +4404,22 @@ info@bis.edu.rs</textarea>
     return metaWs;
   }
 
+  /**
+   * Blocks (subject + teacher classes) that really contain at least one student record.
+   * Empty blocks are NOT exported, so no "student without data" rows can ever appear.
+   */
   function getOrderedSubjectBlocks() {
     const orderedSubjectBlocks = [];
     const seenSubjPair = new Set();
 
+    const usedKeys = new Set();
+    parsedStudents.forEach(st => {
+      st.subjects.forEach(s => usedKeys.add(makePairKey(s.subjectCode, s.teacherCode)));
+    });
+
     matrixSchema.subjectBlocks.forEach(b => {
       const k = makePairKey(b.subjectCode, b.teacherCode);
-      if (!seenSubjPair.has(k)) {
+      if (!seenSubjPair.has(k) && usedKeys.has(k)) {
         seenSubjPair.add(k);
         orderedSubjectBlocks.push({ subjectCode: b.subjectCode, teacherCode: b.teacherCode });
       }
@@ -4007,6 +4440,8 @@ info@bis.edu.rs</textarea>
 
   /**
    * EXPORT OPTION A: Single-Sheet Wide Matrix (.xlsx)
+   * Rows 2 and 3 hold the subject CODE and teacher CODE (like the original matrix) so the file re-imports
+   * losslessly; display names live in the "Mappings & Settings" sheet.
    */
   function exportWorkingExcelMatrix() {
     if (parsedStudents.length === 0) return;
@@ -4048,13 +4483,9 @@ info@bis.edu.rs</textarea>
     if (orderedSubjectBlocks.length > 0) {
       const subjSectionStart = colPtr;
       orderedSubjectBlocks.forEach(blk => {
-        const pKey = makePairKey(blk.subjectCode, blk.teacherCode);
-        const displaySubj = subjectTeacherPairMap[pKey] || resolveInitialSubjectName(blk.subjectCode);
-        const displayTeacher = teacherNameMap[blk.teacherCode] || blk.teacherCode;
-
         row0.push(colPtr === subjSectionStart ? 'Subjects' : null, null, null, null, null, null, null);
-        row1.push(displaySubj, null, null, null, null, null, null);
-        row2.push(displayTeacher, null, null, null, null, null, null);
+        row1.push(blk.subjectCode, null, null, null, null, null, null);
+        row2.push(blk.teacherCode, null, null, null, null, null, null);
         row3.push(
           'Attainment Grade',
           'Overall Effort',
@@ -4075,11 +4506,9 @@ info@bis.edu.rs</textarea>
     if (orderedTutorBlocks.length > 0) {
       const tutorSectionStart = colPtr;
       orderedTutorBlocks.forEach(tblk => {
-        const displayTeacher = teacherNameMap[tblk.teacherCode] || tblk.teacherCode;
-
         row0.push(colPtr === tutorSectionStart ? 'Form Tutor' : null, null);
         row1.push(tblk.tutorForm || '', null);
-        row2.push(displayTeacher, null);
+        row2.push(tblk.teacherCode, null);
         row3.push('Form Tutor Comment', 'Form Tutor Target Comment');
 
         merges.push({ s: { r: 1, c: colPtr }, e: { r: 1, c: colPtr + 1 } });
@@ -4118,7 +4547,7 @@ info@bis.edu.rs</textarea>
       orderedTutorBlocks.forEach(tblk => {
         const t = st.tutorReports.find(item =>
           item.teacherCode === tblk.teacherCode &&
-          ((item.tutorForm || '').toLowerCase() === (tblk.tutorForm || '').toLowerCase() || !tblk.tutorForm)
+          ((item.tutorForm || st.form || '').toLowerCase() === (tblk.tutorForm || '').toLowerCase() || !tblk.tutorForm)
         );
         if (t) {
           r.push(
@@ -4154,7 +4583,7 @@ info@bis.edu.rs</textarea>
     const baseFileName = (matrixSchema.sourceFileName || 'matrix.xlsx').replace(/\.xlsx?$/i, '');
     const outFileName = `${baseFileName}_working.xlsx`;
     XLSX.writeFile(wb, outFileName);
-    showAlert(`Exported "${outFileName}" (Single-Sheet Matrix).`, 'success');
+    showAlert(`Exported "${outFileName}" (Single-Sheet Matrix, ${orderedSubjectBlocks.length} subject classes).`, 'success');
   }
 
   /**
@@ -4185,53 +4614,48 @@ info@bis.edu.rs</textarea>
     const wb = XLSX.utils.book_new();
     const usedSheetNames = new Set(['mappings & settings', 'form tutor reports']);
 
+    // Index every student's record by subject+teacher so each sheet only ever lists students who really have data in it
+    const recordsByKey = new Map();
+    parsedStudents.forEach(st => {
+      st.subjects.forEach(s => {
+        const key = makePairKey(s.subjectCode, s.teacherCode);
+        if (!recordsByKey.has(key)) recordsByKey.set(key, []);
+        recordsByKey.get(key).push({ st, s });
+      });
+    });
+
+    const displaySubjectOf = (blk) =>
+      subjectTeacherPairMap[makePairKey(blk.subjectCode, blk.teacherCode)] || resolveInitialSubjectName(blk.subjectCode);
+
     // Sort blocks cleanly by Subject Display Name, then Teacher Display Name
     const orderedBlocks = getOrderedSubjectBlocks().sort((a, b) => {
-      const sA = subjectTeacherPairMap[makePairKey(a.subjectCode, a.teacherCode)] || resolveInitialSubjectName(a.subjectCode);
-      const sB = subjectTeacherPairMap[makePairKey(b.subjectCode, b.teacherCode)] || resolveInitialSubjectName(b.subjectCode);
       const tA = teacherNameMap[a.teacherCode] || a.teacherCode;
       const tB = teacherNameMap[b.teacherCode] || b.teacherCode;
-      return sA.localeCompare(sB) || tA.localeCompare(tB);
+      return displaySubjectOf(a).localeCompare(displaySubjectOf(b)) || tA.localeCompare(tB);
     });
 
     let createdSheetsCount = 0;
+    let totalRows = 0;
 
     orderedBlocks.forEach(blk => {
-      const pKey = makePairKey(blk.subjectCode, blk.teacherCode);
-      const displaySubj = subjectTeacherPairMap[pKey] || resolveInitialSubjectName(blk.subjectCode);
+      const displaySubj = displaySubjectOf(blk);
       const displayTeacher = teacherNameMap[blk.teacherCode] || blk.teacherCode;
 
-      // Collect students who have records in this subject+teacher block
-      const matchingRows = [];
-      parsedStudents.forEach(st => {
-        const s = st.subjects.find(
-          item => item.subjectCode === blk.subjectCode && item.teacherCode === blk.teacherCode
-        );
-        if (s) {
-          matchingRows.push([
-            st.name || '',
-            st.year === '/' ? '' : st.year,
-            st.form === '/' ? '' : st.form,
-            s.grade === '/' ? '' : s.grade,
-            s.effort === '/' ? '' : s.effort,
-            s.behaviour === '/' ? '' : s.behaviour,
-            s.attendance === '/' ? '' : s.attendance,
-            s.generalComment === '/' ? '' : s.generalComment,
-            s.report === '/' ? '' : s.report,
-            s.target === '/' ? '' : s.target
-          ]);
-        }
-      });
+      const records = recordsByKey.get(makePairKey(blk.subjectCode, blk.teacherCode)) || [];
+      if (records.length === 0) return;   // never create a sheet (or invent students) for a class with no data
 
-      // If no students are enrolled in this block, still include all students with blank grades so teachers can fill them in
-      const dataRows = matchingRows.length > 0
-        ? matchingRows
-        : parsedStudents.map(st => [
-            st.name || '',
-            st.year === '/' ? '' : st.year,
-            st.form === '/' ? '' : st.form,
-            '', '', '', '', '', '', ''
-          ]);
+      const dataRows = records.map(({ st, s }) => [
+        st.name || '',
+        st.year === '/' ? '' : st.year,
+        st.form === '/' ? '' : st.form,
+        s.grade === '/' ? '' : s.grade,
+        s.effort === '/' ? '' : s.effort,
+        s.behaviour === '/' ? '' : s.behaviour,
+        s.attendance === '/' ? '' : s.attendance,
+        s.generalComment === '/' ? '' : s.generalComment,
+        s.report === '/' ? '' : s.report,
+        s.target === '/' ? '' : s.target
+      ]);
 
       const sheetAoa = [
         ['Subject', displaySubj, 'Subject Code', blk.subjectCode],
@@ -4266,11 +4690,19 @@ info@bis.edu.rs</textarea>
         { wch: 42 }
       ];
 
-      const tabTitle = `${displaySubj} (${displayTeacher})`;
+      // "Subject (CODE)" - keep the teacher code intact even when the subject name is long (31 char limit)
+      const suffix = ` (${blk.teacherCode})`;
+      const tabTitle = displaySubj.replace(/[\\/?*[\]:]/g, '-').slice(0, Math.max(1, 31 - suffix.length)).trim() + suffix;
       const safeSheetName = makeUniqueSheetName(tabTitle, usedSheetNames);
       XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
       createdSheetsCount++;
+      totalRows += dataRows.length;
     });
+
+    if (createdSheetsCount === 0) {
+      showAlert('There are no subject records to export.', 'error');
+      return;
+    }
 
     // Add Form Tutor Reports sheet so re-importing preserves 100% of Form Tutor reports as well
     const tutorRows = [];
@@ -4326,7 +4758,7 @@ info@bis.edu.rs</textarea>
     const outFileName = `${baseFileName}_by_subject.xlsx`;
     XLSX.writeFile(wb, outFileName);
     showAlert(
-      `Exported "${outFileName}" with ${createdSheetsCount} separate subject sheets (fully re-importable as a matrix).`,
+      `Exported "${outFileName}" with ${createdSheetsCount} subject sheets (${totalRows} student records, only students who actually have data in each subject).`,
       'success'
     );
   }
